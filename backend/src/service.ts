@@ -6,6 +6,8 @@ import { cleanName, maxQuantity, normalizeName, parseQuantity, type Quantity } f
 import { HttpError, type Broadcaster, type Group, type Item, type Repo } from "./types.js";
 
 const LIMITS = { group: 80, display: 40, item: 100, category: 40 };
+const MAX_QUANTITY = 1_000_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function requireText(value: unknown, field: string, max: number): string {
   if (typeof value !== "string") throw new HttpError(400, `${field}_required`);
@@ -18,6 +20,7 @@ function requireText(value: unknown, field: string, max: number): string {
 function quantityOf(value: unknown): Quantity {
   const q = parseQuantity(value);
   if (q === undefined) throw new HttpError(400, "invalid_quantity");
+  if (q !== null && q > MAX_QUANTITY) throw new HttpError(400, "quantity_too_large");
   return q;
 }
 
@@ -61,8 +64,14 @@ export function createService(repo: Repo, broadcaster: Broadcaster, now: () => n
     return hit;
   }
 
+  /** Item ids come from the URL: reject anything that is not a UUID before it reaches the database. */
+  async function findItem(g: Group, id: string): Promise<Item | null> {
+    if (typeof id !== "string" || !UUID.test(id)) return null;
+    return repo.getItem(g.id, id);
+  }
+
   async function mutableItem(g: Group, id: string): Promise<Item> {
-    const item = await repo.getItem(g.id, id);
+    const item = await findItem(g, id);
     if (!item) throw new HttpError(404, "item_not_found");
     if (item.deletedAt !== null) throw new HttpError(410, "item_deleted"); // deletion wins over edits
     return item;
@@ -169,7 +178,7 @@ export function createService(repo: Repo, broadcaster: Broadcaster, now: () => n
     /** Idempotent: deleting an already-deleted item succeeds. */
     async deleteItem(token: string, id: string, ts?: unknown) {
       const g = await group(token);
-      const item = await repo.getItem(g.id, id);
+      const item = await findItem(g, id);
       if (!item) throw new HttpError(404, "item_not_found");
       if (item.deletedAt === null) {
         await repo.saveItem({ ...item, ...applyChange(item, { ts: stamp(ts), deleted: true }) });

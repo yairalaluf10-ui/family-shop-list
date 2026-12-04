@@ -1,0 +1,69 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Working agreement
+
+Always plan before executing. For any task beyond a trivial one-line change, first present a short plan (what will change, which files, how it will be verified) and get the user's approval before editing files, running mutating commands, or touching Railway/Supabase/GitHub. Build in separate phases rather than all at once, and stop for review after each phase.
+
+Phase gate: before moving from one phase to the next, run end-to-end (e2e) tests and regression tests, in addition to the unit/API tests. Do not start the next phase until every test has passed (the full suite, not just the new tests). If anything fails, fix it and re-run the whole suite first. Report the results to the user at each gate. Phases that add user-facing behavior must add e2e coverage for it; the existing suites (`backend/test/`) are the regression baseline and must keep passing.
+
+Security gate: at every phase transition, also run a security review of the phase's changes (the `security-review` skill) before moving on. Do not start the next phase until the review has passed; fix any findings and re-review first. Pay particular attention to the access model below (secret keys never reach the client, RLS on every table, token-based group access) and to input validation on new endpoints. Report the review result to the user at each gate.
+
+## What this is
+
+Shared shopping-list app for groups (no accounts; a secret link joins a group; offline + realtime; Hebrew/RTL; web + Android + iPhone). Monorepo with independent packages, no root `package.json`:
+
+- `backend/` - Fastify + TypeScript API (the only component with real logic so far)
+- `frontend/` - placeholder Vite app (just a `/health` page); the real UI is not built yet
+- `supabase/migrations/` - Postgres schema for the Supabase projects
+- `docs/` - empty; planned docs (architecture, data model, sync, limitations) are not written yet
+
+Build status is tracked in phases (domain core and backend API done; web UI, offline/sync client, Capacitor Android/iOS, and final docs pending). The full product spec and phase log live in the Obsidian vault note `Projects/Family Shop List (Railway+Supabase)/`. Anything beyond the spec must be flagged explicitly, not added silently.
+
+## Commands
+
+Run from `backend/` (Node >= 22 is required: supabase-js needs native WebSocket, and Railway runs Node 20 unless `engines`/`.node-version` say otherwise):
+
+```
+npm test                              # vitest run (all tests)
+npx vitest run test/api.test.ts       # one file
+npx vitest run -t "delete wins"       # one test by name
+npm run build                         # tsc -> dist/ (also the type check; src only, tests are excluded)
+npm run dev                           # tsx watch src/server.ts
+```
+
+Without `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` and with `APP_ENV` unset/`local`, the server falls back to the in-memory store. With `APP_ENV=production|development` it refuses to start without Supabase config.
+
+`frontend/`: `npm run dev`, `npm run build`, `npm start` (vite preview on `$PORT`).
+
+## Architecture
+
+**Backend layering** (`backend/src/`): `domain/` (pure functions, no I/O) -> `service.ts` (business rules, validation, broadcasting) -> `app.ts` (Fastify routes, error mapping) -> `server.ts` (wiring). Storage sits behind the `Repo` interface in `types.ts` with two implementations: `store/supabase.ts` (production) and `store/memory.ts` (tests; it mirrors the unique-live-name constraint and cascade delete, so keep it in step with the DB schema). Tests drive the real app through `app.inject` with `MemoryRepo`.
+
+**Access model**: only the backend touches the database, using the Supabase secret key. RLS is enabled on every table with no policies and privileges are revoked from `anon`/`authenticated`, so never add client-side table access or expose the secret key to the frontend (only the publishable key goes there). Groups are addressed by an unguessable `token` in the URL (`/g/:token/...`); unknown/deleted token -> 404, which is how deletion "invalidates the link".
+
+**Rules that span several files** (the spec's behavior; change them together with their tests):
+- Duplicates are by normalized name only (trim, collapse spaces, case-insensitive): `domain/normalize.ts` + `domain/duplicates.ts` decide, `service.addItem` applies, and a partial unique index `items_group_name_live_uq` on `(group_id, name_key) where deleted_at is null` enforces it (the service retries once on a concurrent-add race).
+- Quantity conflicts keep the larger value, never sum. A normal edit may still lower it: the client sends `baseQuantity` (what it saw); only if the server value moved meanwhile is it a conflict (`domain/merge.ts`).
+- Name/category/purchased use last-write-wins via per-field timestamps (`name_ts`, `category_ts`, `purchased_ts`); client `ts` values (offline replays) are clamped to server time.
+- Delete wins over edits: deletion is a tombstone (`deleted_at`), and edits to a tombstoned item return 410. "Delete all purchased" and item delete both tombstone.
+- Categories: the predefined list and the keyword map are code in `domain/categories.ts` (extend keywords there; `classify.ts` matches multi-word phrases first and strips the Hebrew "ה" prefix; fallback is `other`). Custom per-group categories live in the `categories` table.
+- Public item shape (`service.publicItem`) includes `addedBy` only for active items; the snapshot returns `isCreator` instead of the creator's name; there is no member list. The creator is identified by display name (an accepted MVP weakness).
+
+**Security hardening in place** (covered by `backend/test/security.test.ts`): request logs redact the group token and query string (`redactUrl`; the default Fastify 404 log leaks the URL, so a custom not-found handler is used: do not log raw URLs/params anywhere); malformed/oversized bodies return 400/413 (32KB limit); item ids must be UUIDs before reaching the DB; quantity is capped at 1,000,000; the server refuses to start with Supabase configured but no `ALLOWED_ORIGIN`. Known accepted risks: any member can delete the group by typing the creator's display name (visible as "added by"), and there is no rate limiting or per-group size cap.
+
+**Realtime**: after every mutation the service publishes `{kind, itemId}` via the `Broadcaster`; `SupabaseBroadcaster` posts to Supabase Realtime's REST broadcast on channel `group:<token>`, event `change`. Clients are expected to refetch `GET /g/:token` on events (client side not built yet).
+
+## Environments and deployment
+
+Railway project `family-shop-list`: environments `production` (branch `main`) and `development` (branch `dev`), each with `backend` and `frontend` services using root directories `backend/` and `frontend/`. Each environment has its own Supabase project and its own variables (backend: `APP_ENV`, `ALLOWED_ORIGIN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`; frontend: `VITE_APP_ENV`, `VITE_API_URL`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Day-to-day work goes on `dev`; pushing deploys that environment automatically. Schema changes: add a file via `supabase migration new <name>`, apply to each project (dev, then prod) with `supabase link --project-ref <ref>` + `supabase db push`, and keep `store/memory.ts` consistent.
+
+Gotchas learned here:
+- `railway environment edit --service-config ... source.branch` silently does nothing; set per-environment `source.branch`/`rootDirectory` with the `environmentPatchCommit` GraphQL mutation (`railway api`), and read back with `railway environment config --json`. `serviceConnect` rewrites the source in all environments, so re-patch `dev` afterwards.
+- A failed deploy leaves the previous deployment serving; check `railway deployment list --json` and `railway logs <deployment-id> --service <svc> --environment <env> --deployment` instead of trusting `/health` alone.
+- Windows/Git Bash: pass non-ASCII JSON to `curl` from a file or use `node fetch`, or the shell mangles the bytes (the server itself handles Hebrew fine).
+
+## Local-only tooling
+
+`.claude/` is gitignored. It holds a `Stop` hook (`.claude/hooks/obsidian-log.mjs`, registered in `.claude/settings.local.json`) that appends a summary of each agent turn to the Obsidian note `10 - Work Log.md`; it never fails the session.

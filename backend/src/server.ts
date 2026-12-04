@@ -21,6 +21,8 @@ if (url && key) {
 }
 
 const allowedOrigins = (process.env.ALLOWED_ORIGIN ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+// Fail closed: a deployed environment must name its frontend origin(s); only local dev may allow any origin.
+if (url && key && allowedOrigins.length === 0) throw new Error("ALLOWED_ORIGIN is required when Supabase is configured");
 const app = buildApp(createService(repo, broadcaster), { allowedOrigins, logger: true });
 
 const port = Number(process.env.PORT ?? 3000);

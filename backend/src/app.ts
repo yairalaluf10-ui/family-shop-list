@@ -5,16 +5,39 @@ import { HttpError } from "./types.js";
 
 type Body = Record<string, unknown>;
 
-export function buildApp(service: Service, opts: { allowedOrigins?: string[]; logger?: boolean } = {}) {
-  const app = Fastify({ logger: opts.logger ?? false });
+/** The group token is a bearer secret and the query string may hold a display name: never log them. */
+export function redactUrl(url: string): string {
+  return url.split("?")[0]!.replace(/^\/g\/[^/]+/, "/g/[token]");
+}
+
+const BODY_LIMIT = 32 * 1024;
+
+export function buildApp(service: Service, opts: { allowedOrigins?: string[]; logger?: boolean; logStream?: { write(msg: string): void } } = {}) {
+  const app = Fastify({
+    bodyLimit: BODY_LIMIT,
+    logger: opts.logger
+      ? {
+          ...(opts.logStream ? { stream: opts.logStream } : {}),
+          serializers: {
+            req: (req: { method: string; url: string }) => ({ method: req.method, url: redactUrl(req.url) }),
+          },
+        }
+      : false,
+  });
 
   void app.register(cors, {
     origin: opts.allowedOrigins?.length ? opts.allowedOrigins : true,
     methods: ["GET", "POST", "PATCH", "DELETE"],
   });
 
+  // Fastify's default 404 handler logs the raw URL (including the group token); answer without logging it.
+  app.setNotFoundHandler((_req, reply) => reply.status(404).send({ error: "not_found" }));
+
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code });
+    // Malformed JSON, oversized body, wrong content type, etc. are client errors, not server errors.
+    const status = (err as { statusCode?: number }).statusCode;
+    if (status && status >= 400 && status < 500) return reply.status(status).send({ error: status === 413 ? "payload_too_large" : "bad_request" });
     app.log.error(err);
     return reply.status(500).send({ error: "internal_error" });
   });
