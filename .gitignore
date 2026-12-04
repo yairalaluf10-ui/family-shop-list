@@ -5,3 +5,5 @@ dist/
 !.env.example
 .railway/
 *.log
+supabase/.temp/
+supabase/.branches/
