@@ -17,11 +17,11 @@ Security gate: at every phase transition, also run a security review of the phas
 Shared shopping-list app for groups (no accounts; a secret link joins a group; offline + realtime; Hebrew/RTL; web + Android + iPhone). Monorepo with independent packages, no root `package.json`:
 
 - `backend/` - Fastify + TypeScript API (the only component with real logic so far)
-- `frontend/` - React + Vite + TypeScript web UI (Hebrew, RTL, mobile-first): home, group list, item sheet. No offline cache or realtime yet (phase 4)
+- `frontend/` - React + Vite + TypeScript web UI (Hebrew, RTL, mobile-first): home, group list, item sheet. Offline-first with realtime (phase 4)
 - `supabase/migrations/` - Postgres schema for the Supabase projects
 - `docs/` - empty; planned docs (architecture, data model, sync, limitations) are not written yet
 
-Build status is tracked in phases (domain core, backend API and web UI done; offline/sync client, Capacitor Android/iOS, and final docs pending). The full product spec and phase log live in the Obsidian vault note `Projects/Family Shop List (Railway+Supabase)/`. Anything beyond the spec must be flagged explicitly, not added silently.
+Build status is tracked in phases (domain core, backend API, web UI and offline/sync client done; Capacitor Android/iOS and final docs pending). The full product spec and phase log live in the Obsidian vault note `Projects/Family Shop List (Railway+Supabase)/`. Anything beyond the spec must be flagged explicitly, not added silently.
 
 ## Commands
 
@@ -67,7 +67,9 @@ e2e uses the Chrome installed on the machine (`channel: "chrome"`, no browser do
 
 **Frontend** (`frontend/src/`): `logic.ts` holds the pure rules (grouping/sorting active items by category, token parsing, quantity input); `api.ts` is the only place that talks to the backend; `strings.ts` holds all Hebrew text (single language for now, English is not implemented); `storage.ts` keeps the display name and recently opened groups in localStorage. Pages: `Home` (create/join) and `Group` (`/g/:token`). After every action the page refetches the snapshot (and on focus/visibility); the group "gone" state handles deleted groups. Mobile rules applied (from the mobile-native guidance): capability-gated hover, `100dvh`, 16px+ inputs, `touch-action: manipulation`, safe-area insets, no tap highlight, `referrer: no-referrer` (the group token is in the URL). Section ids must not be derived from category names (custom names contain spaces).
 
-**Realtime**: after every mutation the service publishes `{kind, itemId}` via the `Broadcaster`; `SupabaseBroadcaster` posts to Supabase Realtime's REST broadcast on channel `group:<token>`, event `change`. Clients are expected to refetch `GET /g/:token` on events (client side not built yet).
+**Offline/sync** (`frontend/src/offline/`): `GroupSync` (`sync.ts`) is a framework-free engine: the UI reads `view` = last server snapshot + pending changes (`ops.ts` `foldView`), and every user change goes through `enqueue` into a localStorage outbox (`cache.ts`, key `shoplist.cache.<token>`) that is replayed in order when online (network/5xx/429 keep the change; 410/404/400-class responses drop it with a notice; group 404 wipes the cache and marks the group gone). Offline adds carry a client UUID (`id`) and `ts`, so replays are idempotent and later offline edits can target the item. The duplicate/category rules are verbatim copies in `frontend/src/domain/` (Railway builds each service from its own folder) and `domain/drift.test.ts` fails if they differ from `backend/src/domain/`: change the backend file, then re-copy. `sync.test.ts` runs the real frontend API client against the real backend app (fetch is stubbed to `app.inject`) for conflict cases. `realtime.ts` subscribes with `@supabase/realtime-js` (no-op without `VITE_SUPABASE_*`) and only triggers a refetch; polling every 20 s is the fallback. `public/sw.js` + `manifest.webmanifest` give the offline app shell (registered in production builds only). "Delete all purchased" is sent as per-item deletes.
+
+**Realtime**: after every mutation the service publishes `{kind, itemId}` via the `Broadcaster`; `SupabaseBroadcaster` posts to Supabase Realtime's REST broadcast on channel `group:<token>`, event `change`. Clients refetch `GET /g/:token` on events.
 
 ## Environments and deployment
 

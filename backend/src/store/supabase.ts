@@ -23,7 +23,8 @@ const toRow = (i: NewItem) => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function check(res: { data: unknown; error: { code?: string; message: string } | null }): any {
   if (res.error) {
-    if (res.error.code === "23505") throw new HttpError(409, "duplicate_name");
+    // a reused client-chosen item id (primary key) is not a duplicate name; never reveal anything about the other row
+    if (res.error.code === "23505") throw new HttpError(409, res.error.message.includes("items_pkey") ? "id_conflict" : "duplicate_name");
     throw new HttpError(500, "db_error", res.error.message);
   }
   return res.data;
