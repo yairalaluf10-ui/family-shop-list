@@ -19,7 +19,7 @@ Shared shopping-list app for groups (no accounts; a secret link joins a group; o
 - `backend/` - Fastify + TypeScript API (the only component with real logic so far)
 - `frontend/` - React + Vite + TypeScript web UI (Hebrew, RTL, mobile-first): home, group list, item sheet. Offline-first with realtime (phase 4)
 - `supabase/migrations/` - Postgres schema for the Supabase projects
-- `docs/` - empty; planned docs (architecture, data model, sync, limitations) are not written yet
+- `docs/` - architecture, data model, sync, limitations, mobile (keep them in step with the code; the root `README.md` has setup/run/test)
 
 Build status is tracked in phases (domain core, backend API, web UI and offline/sync client and Capacitor shells done (native builds not yet compiled/verified); final docs pending). The full product spec and phase log live in the Obsidian vault note `Projects/Family Shop List (Railway+Supabase)/`. Anything beyond the spec must be flagged explicitly, not added silently.
 

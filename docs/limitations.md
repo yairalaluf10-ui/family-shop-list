@@ -1,0 +1,34 @@
+# Known limitations
+
+## Security
+
+- **The link is the only secret.** Anyone who has it can read and change the list. Hand it out only to people you trust. There is no way to remove one member short of deleting the group.
+- **Group deletion is weakly protected.** The creator is identified by display name, and that name is visible as "added by" on items, so a member who types it can delete the group. This follows the product spec (no accounts) and is accepted for this version. A random creator key stored on the creator's device would close it.
+- **No rate limiting and no cap on group size.** Anyone can create groups or add items without limit. Bodies are limited to 32 KB and quantities to 1,000,000.
+- **No frontend security headers or CSP** are set by the static host.
+- Test tooling (`vitest`) has known advisories in development dependencies only; the production dependency audit is clean.
+
+## Sync and offline
+
+- Offline data is kept in localStorage (about 5 MB per browser), not IndexedDB. Very large lists may not be cached.
+- The first visit to a group with no network and no cache cannot show anything.
+- Clock-based "last write wins" relies on device clocks; the server clamps client timestamps to its own time, but a device with a clock far behind loses ties.
+- A change that the server rejects after being made offline (item deleted by someone else, duplicate name) is dropped with a notice; it is not retried.
+- Realtime events trigger a refetch rather than carrying data, so very busy groups refetch often. Polling every 20 seconds is the fallback.
+
+## Product
+
+- Hebrew only. The strings are centralized, but English is not implemented.
+- No member list, no history or undo, no notifications, and no search.
+- Display names are not unique and not authenticated.
+
+## Native apps
+
+- The Android and iOS projects are generated but have **not been compiled or run**: this was built on Windows without the Android SDK or Xcode.
+- Opening group links in the app needs the placeholders in `frontend/public/.well-known/assetlinks.json` (signing fingerprint) and `frontend/public/apple-app-site-association` (Apple Team ID) to be filled, and the files must be served from the public domain. See [mobile.md](mobile.md).
+- Native shells use `VITE_PUBLIC_URL` for shared links; it must point at the right environment.
+
+## Environments
+
+- Production still runs the initial scaffold. The current app is deployed to Development only; promotion to `main` and the production Supabase migration are pending.
+- The Development backend still has `NODE_ENV=production` set as a Railway variable. The app mode is chosen by `APP_ENV`; the variable is left over from setup and should be reviewed before Production.

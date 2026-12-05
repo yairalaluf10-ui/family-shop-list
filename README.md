@@ -1,6 +1,82 @@
 # Family shared shopping list
 
-Monorepo: `frontend/` (web/PWA, later wrapped by Capacitor), `backend/` (Fastify API), `supabase/` (migrations), `docs/`.
+A shopping list shared by a family or any group. No accounts: a secret link joins a group, and a display name is stored on the device. The UI is Hebrew and right-to-left. It runs on the web, as an installable PWA, and in Android and iPhone shells (Capacitor). It works offline and syncs in realtime.
 
-Branches: `main` -> Railway Production, `dev` -> Railway Development.
-Each Railway service uses `frontend/` or `backend/` as its root directory.
+| Folder | What it is |
+|---|---|
+| `backend/` | Fastify + TypeScript API. All business rules and the only code that touches the database. |
+| `frontend/` | React + Vite + TypeScript web app, offline engine, PWA files, Capacitor shells (`android/`, `ios/`). |
+| `supabase/migrations/` | Postgres schema. |
+| `docs/` | Architecture, data model, sync, limitations, mobile builds. |
+
+## Features
+
+- Create a group, share its link, join with a display name.
+- Items with a name, an optional quantity and a category (automatic from the name, editable, per-group custom categories, fallback "Other").
+- Duplicates: the same normalized name is merged or flagged, never added twice.
+- Mark purchased, restore, delete, delete all purchased. Active items show who added them.
+- Items grouped by category and sorted alphabetically, with a "Purchased" section.
+- Realtime updates across devices; offline viewing and editing with automatic sync.
+- The group creator can delete the group, which invalidates the link.
+
+## Setup
+
+Requirements: Node.js 22 or newer, npm, Google Chrome (for e2e tests).
+
+```
+cd backend  && npm install
+cd frontend && npm install
+```
+
+## Run locally
+
+Without Supabase variables the backend uses an in-memory store, so no database is needed.
+
+```
+cd backend  && npm run dev      # API on http://localhost:3000
+cd frontend && npm run dev      # web app (uses VITE_API_URL, default http://localhost:3000)
+```
+
+Open the printed frontend URL, create a group, and open the group link in a second window to see realtime sync.
+
+Environment variables:
+
+| Service | Variable | Purpose |
+|---|---|---|
+| backend | `APP_ENV` | `local` (default), `development`, `production`. The last two require Supabase. |
+| backend | `ALLOWED_ORIGIN` | Comma-separated allowed web origins (required with Supabase). |
+| backend | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Database and realtime broadcast. Server only, never in the frontend. |
+| frontend | `VITE_API_URL` | Backend URL, baked in at build time. |
+| frontend | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` | Realtime subscription (publishable key only). |
+| frontend | `VITE_PUBLIC_URL` | Public web address used in shared links (needed in the native shells). |
+
+## Test
+
+```
+cd backend  && npm test         # API, rules, conflicts, security (in-memory store)
+cd frontend && npm test         # logic, offline engine against the real backend app, domain drift check
+cd frontend && npm run test:e2e # Playwright: builds backend and frontend, starts both, drives Chrome
+```
+
+Run one test: `npx vitest run -t "delete wins"` or `npx playwright test -g "duplicate handling"`.
+
+## Deploy
+
+Railway project `family-shop-list` with two environments, each with a `backend` and a `frontend` service and its own Supabase project:
+
+- `development` follows branch `dev`.
+- `production` follows branch `main`.
+
+Pushing a branch deploys that environment. Apply schema changes to each Supabase project with `supabase db push`. Details and gotchas are in `CLAUDE.md`.
+
+## Android and iPhone
+
+See [docs/mobile.md](docs/mobile.md). The native projects are generated but have not been compiled or run on a device yet.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Data model](docs/data-model.md)
+- [Sync and conflicts](docs/sync.md)
+- [Mobile builds](docs/mobile.md)
+- [Known limitations](docs/limitations.md)
