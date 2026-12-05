@@ -171,14 +171,14 @@ input:focus, select:focus { border-color: var(--primary); outline: 2px solid var
 
 /* ---------- sheets, dialogs, toast ---------- */
 .backdrop { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(18, 28, 42, 0.45); }
-.sheet-backdrop { place-items: end center; padding: 0; }
+.sheet-backdrop { place-items: start center; padding: 0; }
+/* Opens at the top and fills the screen, above the app bar, so the keyboard never hides the fields. */
 .sheet {
-  width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain;
-  background: var(--surface); border-radius: 24px 24px 0 0;
-  padding: 12px 20px calc(20px + env(safe-area-inset-bottom, 0px));
-  animation: slide-up 220ms var(--ease-out);
+  width: 100%; max-width: 560px; height: 100dvh; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface);
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  animation: slide-down 220ms var(--ease-out);
 }
-.sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--outline); margin: 0 auto 12px; }
 .dialog { width: 100%; max-width: 420px; background: var(--surface); border-radius: 24px; padding: 24px; animation: pop 160ms var(--ease-out); }
 .dialog p { color: var(--muted); margin: 8px 0 20px; }
 .row-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
@@ -193,7 +193,7 @@ input:focus, select:focus { border-color: var(--primary); outline: 2px solid var
 .toast-warn { background: var(--warn-tint); color: var(--warn); }
 .toast-error { background: var(--danger-tint); color: #93000a; }
 
-@keyframes slide-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slide-down { from { transform: translateY(-24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes pop { from { transform: scale(0.96); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }

@@ -157,6 +157,22 @@ test.describe("items", () => {
     await ctx.close();
   });
 
+  test("the add-item sheet opens at the top and fills the screen, above the app bar", async ({ page }) => {
+    await createGroup(page, uniq("מסך"), "דנה");
+    await page.getByRole("button", { name: "הוספת פריט" }).click();
+    const sheet = page.getByRole("dialog", { name: "הוספת פריט" });
+    await expect(sheet).toBeVisible();
+    const vp = page.viewportSize()!;
+    // wait for the opening animation to finish
+    await expect.poll(async () => Math.round((await sheet.boundingBox())!.y)).toBe(0);
+    expect(Math.round((await sheet.boundingBox())!.height)).toBe(vp.height);
+    // the name field is reachable and not covered by the app bar
+    const field = (await sheet.getByLabel("שם הפריט").boundingBox())!;
+    expect(field.y).toBeGreaterThan(0);
+    const top = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest("form")?.getAttribute("role"), [field.x + 10, field.y + 10]);
+    expect(top).toBe("dialog");
+  });
+
   test("quantity must be a number", async ({ page }) => {
     await createGroup(page, uniq("כמות"), "דנה");
     await page.getByRole("button", { name: "הוספת פריט" }).click();

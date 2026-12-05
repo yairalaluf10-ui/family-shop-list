@@ -61,7 +61,6 @@ export default function ItemSheet({ item, categories, onSubmit, onCreateCategory
   return (
     <div className="backdrop sheet-backdrop" onClick={onClose}>
       <form className="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" onClick={(e) => e.stopPropagation()} onSubmit={submit} noValidate>
-        <div className="sheet-grip" aria-hidden="true" />
         <h2 id="sheet-title">{editing ? he.editItem : he.addItem}</h2>
 
         <label className="field">
