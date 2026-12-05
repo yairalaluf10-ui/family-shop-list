@@ -8,3 +8,6 @@ dist/
 supabase/.temp/
 supabase/.branches/
 .claude/
+dist-e2e/
+test-results/
+playwright-report/

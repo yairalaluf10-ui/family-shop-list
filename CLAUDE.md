@@ -8,6 +8,8 @@ Always plan before executing. For any task beyond a trivial one-line change, fir
 
 Phase gate: before moving from one phase to the next, run end-to-end (e2e) tests and regression tests, in addition to the unit/API tests. Do not start the next phase until every test has passed (the full suite, not just the new tests). If anything fails, fix it and re-run the whole suite first. Report the results to the user at each gate. Phases that add user-facing behavior must add e2e coverage for it; the existing suites (`backend/test/`) are the regression baseline and must keep passing.
 
+E2E tooling: write the e2e tests with Playwright (committed, repeatable, run headless in the phase gate), and additionally verify user-facing flows in a real browser with Claude in Chrome (the `claude-in-chrome` skill / `mcp__claude-in-chrome__*` tools) against the Development environment or a local dev server: open the group link, add/edit/purchase/restore/delete items, check Hebrew/RTL rendering, and exercise offline then reconnect plus two-window realtime sync. Both must pass at the phase gate; report what each one covered. Never put real secrets in test code or fixtures, and clean up any groups created in Development by these runs.
+
 Security gate: at every phase transition, also run a security review of the phase's changes (the `security-review` skill) before moving on. Do not start the next phase until the review has passed; fix any findings and re-review first. Pay particular attention to the access model below (secret keys never reach the client, RLS on every table, token-based group access) and to input validation on new endpoints. Report the review result to the user at each gate.
 
 ## What this is
@@ -15,11 +17,11 @@ Security gate: at every phase transition, also run a security review of the phas
 Shared shopping-list app for groups (no accounts; a secret link joins a group; offline + realtime; Hebrew/RTL; web + Android + iPhone). Monorepo with independent packages, no root `package.json`:
 
 - `backend/` - Fastify + TypeScript API (the only component with real logic so far)
-- `frontend/` - placeholder Vite app (just a `/health` page); the real UI is not built yet
+- `frontend/` - React + Vite + TypeScript web UI (Hebrew, RTL, mobile-first): home, group list, item sheet. No offline cache or realtime yet (phase 4)
 - `supabase/migrations/` - Postgres schema for the Supabase projects
 - `docs/` - empty; planned docs (architecture, data model, sync, limitations) are not written yet
 
-Build status is tracked in phases (domain core and backend API done; web UI, offline/sync client, Capacitor Android/iOS, and final docs pending). The full product spec and phase log live in the Obsidian vault note `Projects/Family Shop List (Railway+Supabase)/`. Anything beyond the spec must be flagged explicitly, not added silently.
+Build status is tracked in phases (domain core, backend API and web UI done; offline/sync client, Capacitor Android/iOS, and final docs pending). The full product spec and phase log live in the Obsidian vault note `Projects/Family Shop List (Railway+Supabase)/`. Anything beyond the spec must be flagged explicitly, not added silently.
 
 ## Commands
 
@@ -35,7 +37,17 @@ npm run dev                           # tsx watch src/server.ts
 
 Without `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` and with `APP_ENV` unset/`local`, the server falls back to the in-memory store. With `APP_ENV=production|development` it refuses to start without Supabase config.
 
-`frontend/`: `npm run dev`, `npm run build`, `npm start` (vite preview on `$PORT`).
+`frontend/`:
+
+```
+npm run dev                  # vite dev server (needs the backend on VITE_API_URL, default http://localhost:3000)
+npm run build                # tsc --noEmit + vite build (VITE_API_URL is baked in at build time)
+npm test                     # vitest (pure logic in src/logic.ts)
+npm run test:e2e             # Playwright; builds the backend + a frontend build and starts both itself
+npx playwright test -g "duplicate handling"   # one e2e test by name
+```
+
+e2e uses the Chrome installed on the machine (`channel: "chrome"`, no browser download) against the backend's in-memory store on :3100 and a build served on 127.0.0.1:4174 (`vite preview` must bind 127.0.0.1 explicitly on Windows). Prefer role/label selectors in Hebrew; scope item text to `.item-name` because category headings often contain the same words.
 
 ## Architecture
 
@@ -52,6 +64,8 @@ Without `SUPABASE_URL`/`SUPABASE_SERVICE_ROLE_KEY` and with `APP_ENV` unset/`loc
 - Public item shape (`service.publicItem`) includes `addedBy` only for active items; the snapshot returns `isCreator` instead of the creator's name; there is no member list. The creator is identified by display name (an accepted MVP weakness).
 
 **Security hardening in place** (covered by `backend/test/security.test.ts`): request logs redact the group token and query string (`redactUrl`; the default Fastify 404 log leaks the URL, so a custom not-found handler is used: do not log raw URLs/params anywhere); malformed/oversized bodies return 400/413 (32KB limit); item ids must be UUIDs before reaching the DB; quantity is capped at 1,000,000; the server refuses to start with Supabase configured but no `ALLOWED_ORIGIN`. Known accepted risks: any member can delete the group by typing the creator's display name (visible as "added by"), and there is no rate limiting or per-group size cap.
+
+**Frontend** (`frontend/src/`): `logic.ts` holds the pure rules (grouping/sorting active items by category, token parsing, quantity input); `api.ts` is the only place that talks to the backend; `strings.ts` holds all Hebrew text (single language for now, English is not implemented); `storage.ts` keeps the display name and recently opened groups in localStorage. Pages: `Home` (create/join) and `Group` (`/g/:token`). After every action the page refetches the snapshot (and on focus/visibility); the group "gone" state handles deleted groups. Mobile rules applied (from the mobile-native guidance): capability-gated hover, `100dvh`, 16px+ inputs, `touch-action: manipulation`, safe-area insets, no tap highlight, `referrer: no-referrer` (the group token is in the URL). Section ids must not be derived from category names (custom names contain spaces).
 
 **Realtime**: after every mutation the service publishes `{kind, itemId}` via the `Broadcaster`; `SupabaseBroadcaster` posts to Supabase Realtime's REST broadcast on channel `group:<token>`, event `change`. Clients are expected to refetch `GET /g/:token` on events (client side not built yet).
 

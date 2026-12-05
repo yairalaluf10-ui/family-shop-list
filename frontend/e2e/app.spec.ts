@@ -1,0 +1,216 @@
+import { expect, test } from "@playwright/test";
+import { addItem, createGroup, joinAs, uniq } from "./helpers";
+
+test.describe("home", () => {
+  test("is Hebrew and right-to-left", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    await expect(page.locator("html")).toHaveAttribute("lang", "he");
+    await expect(page.getByRole("heading", { name: "רשימת קניות משותפת", level: 1 })).toBeVisible();
+  });
+
+  test("group name and display name are required", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "צור קבוצה" }).click();
+    await expect(page.getByText("שדה חובה")).toHaveCount(2);
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test("an invalid link is rejected", async ({ page }) => {
+    await page.goto("/");
+    await page.getByPlaceholder("הדבק קישור לקבוצה").fill("not a link");
+    await page.getByRole("button", { name: "הצטרף" }).click();
+    await expect(page.getByText("הקישור לא תקין")).toBeVisible();
+  });
+
+  test("the display name is remembered and the group is listed on this device", async ({ page }) => {
+    const group = uniq("זכרון");
+    await createGroup(page, group, "דנה");
+    await page.getByRole("link", { name: "חזרה" }).click();
+    await expect(page.getByLabel("השם שלך")).toHaveValue("דנה");
+    await expect(page.getByRole("link", { name: group })).toBeVisible();
+  });
+});
+
+test.describe("items", () => {
+  test("groups by category, only non-empty, alphabetical, with who added it", async ({ page }) => {
+    await createGroup(page, uniq("קטגוריות"), "דנה");
+    await expect(page.getByText("הרשימה ריקה")).toBeVisible();
+    for (const n of ["עגבניות", "חלב", "בננות", "לחם", "xyzzy"]) await addItem(page, n);
+
+    const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
+    expect(headings).toEqual(["אחר", "לחם ומאפים", "מוצרי חלב וביצים", "פירות וירקות"]);
+    const produce = page.getByRole("region", { name: "פירות וירקות" });
+    expect(await produce.locator(".item-name").allTextContents()).toEqual(["בננות", "עגבניות"]);
+    await expect(produce.getByText("נוסף על ידי דנה").first()).toBeVisible();
+    await expect(page.getByRole("region", { name: "אחר" }).getByText("xyzzy")).toBeVisible();
+  });
+
+  test("duplicate handling: warning, larger quantity wins, never summed", async ({ page }) => {
+    await createGroup(page, uniq("כפילויות"), "דנה");
+    await addItem(page, "חלב", { quantity: "2" });
+    const row = page.locator(".item", { hasText: "חלב" });
+    await expect(row.locator(".qty")).toHaveText("2");
+
+    await addItem(page, "  חלב ", { quantity: "2" });
+    await expect(page.getByText("הפריט כבר קיים ברשימה")).toBeVisible();
+    await expect(page.locator(".item", { hasText: "חלב" })).toHaveCount(1);
+
+    await addItem(page, "חלב", { quantity: "5" });
+    await expect(page.getByText("הכמות עודכנה ל-5")).toBeVisible();
+    await expect(row.locator(".qty")).toHaveText("5");
+
+    await addItem(page, "חלב", { quantity: "3" });
+    await expect(page.getByText("הפריט כבר קיים ברשימה")).toBeVisible();
+    await expect(row.locator(".qty")).toHaveText("5");
+  });
+
+  test("purchase, the Purchased section, and restoring via the duplicate warning", async ({ page }) => {
+    await createGroup(page, uniq("רכישה"), "דנה");
+    await addItem(page, "לחם");
+    await page.getByRole("checkbox", { name: "סמן לחם כנרכש" }).click();
+
+    const purchased = page.getByRole("region", { name: /נרכשו/ });
+    await expect(purchased.locator(".item-name", { hasText: /^לחם$/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: "לחם ומאפים" })).toHaveCount(0); // empty category disappears
+    await expect(purchased.getByText("נוסף על ידי")).toHaveCount(0); // not shown for purchased items
+
+    await addItem(page, "לחם");
+    await expect(page.getByRole("alertdialog", { name: "הפריט כבר נרכש" })).toBeVisible();
+    await page.getByRole("button", { name: "החזר לרשימה" }).click();
+    await expect(page.getByRole("region", { name: "לחם ומאפים" }).locator(".item-name", { hasText: /^לחם$/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: /נרכשו/ })).toHaveCount(0);
+  });
+
+  test("delete all purchased with one action (with confirmation)", async ({ page }) => {
+    await createGroup(page, uniq("ניקוי"), "דנה");
+    for (const n of ["חלב", "לחם", "ביצים"]) await addItem(page, n);
+    await page.getByRole("checkbox", { name: "סמן חלב כנרכש" }).click();
+    await page.getByRole("checkbox", { name: "סמן לחם כנרכש" }).click();
+
+    await page.getByRole("button", { name: "מחק את כל הנרכשים" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "מחק" }).click();
+    await expect(page.getByRole("region", { name: /נרכשו/ })).toHaveCount(0);
+    await expect(page.locator(".item-name", { hasText: /^ביצים$/ })).toBeVisible();
+    await expect(page.locator(".item-name", { hasText: /^חלב$/ })).toHaveCount(0);
+    await expect(page.locator(".item-name", { hasText: /^לחם$/ })).toHaveCount(0);
+  });
+
+  test("edit name, quantity and category; rename to an existing name is rejected; delete", async ({ page }) => {
+    await createGroup(page, uniq("עריכה"), "דנה");
+    await addItem(page, "חלב", { quantity: "1" });
+    await addItem(page, "לחם");
+
+    await page.locator(".item-body", { hasText: "חלב" }).click();
+    const sheet = page.getByRole("dialog", { name: "עריכת פריט" });
+    await sheet.getByLabel("שם הפריט").fill("לחם");
+    await sheet.getByRole("button", { name: "שמור" }).click();
+    await expect(sheet.getByText("כבר יש פריט בשם הזה")).toBeVisible();
+
+    await sheet.getByLabel("שם הפריט").fill("חלב סויה");
+    await sheet.getByLabel("כמות (אופציונלי)").fill("4");
+    await sheet.getByLabel("קטגוריה").selectOption({ label: "משקאות" });
+    await sheet.getByRole("button", { name: "שמור" }).click();
+    const drinks = page.getByRole("region", { name: "משקאות" });
+    await expect(drinks.getByText("חלב סויה")).toBeVisible();
+    await expect(drinks.locator(".qty")).toHaveText("4");
+
+    await page.locator(".item-body", { hasText: "חלב סויה" }).click();
+    await page.getByRole("dialog", { name: "עריכת פריט" }).getByRole("button", { name: "מחק" }).click();
+    await expect(page.getByText("חלב סויה")).toHaveCount(0);
+  });
+
+  test("quantity must be a number", async ({ page }) => {
+    await createGroup(page, uniq("כמות"), "דנה");
+    await page.getByRole("button", { name: "הוספת פריט" }).click();
+    const sheet = page.getByRole("dialog", { name: "הוספת פריט" });
+    await sheet.getByLabel("שם הפריט").fill("חלב");
+    await sheet.getByLabel("כמות (אופציונלי)").fill("abc");
+    await sheet.getByRole("button", { name: "הוסף", exact: true }).click();
+    await expect(sheet.getByText("כמות חייבת להיות מספר חיובי")).toBeVisible();
+  });
+
+  test("a custom category is created from the sheet and shown to other members", async ({ page, browser }) => {
+    const url = await createGroup(page, uniq("מותאם"), "דנה");
+    await page.getByRole("button", { name: "הוספת פריט" }).click();
+    const sheet = page.getByRole("dialog", { name: "הוספת פריט" });
+    await sheet.getByLabel("שם הפריט").fill("אוכל לכלב");
+    await sheet.getByLabel("קטגוריה").selectOption({ label: "קטגוריה חדשה…" });
+    await sheet.getByLabel("שם הקטגוריה החדשה").fill("חיות מחמד");
+    await sheet.getByRole("button", { name: "הוסף", exact: true }).click();
+    await expect(page.getByRole("region", { name: "חיות מחמד" }).getByText("אוכל לכלב")).toBeVisible();
+
+    const ctx = await browser.newContext({ locale: "he-IL", viewport: { width: 390, height: 844 } });
+    const other = await ctx.newPage();
+    await joinAs(other, url, "רון");
+    await other.getByRole("button", { name: "הוספת פריט" }).click();
+    await expect(other.getByLabel("קטגוריה").locator("option", { hasText: "חיות מחמד" })).toHaveCount(1);
+    await ctx.close();
+  });
+
+  test("worst-case data: a very long name does not break the layout", async ({ page }) => {
+    await createGroup(page, uniq("ארוך"), "דנה");
+    await addItem(page, "א".repeat(100), { quantity: "999999" });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    expect(overflow).toBe(false);
+  });
+});
+
+test.describe("sharing, permissions and group deletion", () => {
+  test("another member joins by link, asks for a name, sees items; only the creator can delete the group", async ({ page, browser }) => {
+    const group = uniq("שיתוף");
+    const url = await createGroup(page, group, "דנה");
+    await addItem(page, "חלב");
+
+    const ctx = await browser.newContext({ locale: "he-IL", viewport: { width: 390, height: 844 } });
+    const member = await ctx.newPage();
+    await member.goto(url);
+    await expect(member.getByRole("heading", { name: "איך לקרוא לך?" })).toBeVisible();
+    await member.getByLabel("השם שלך").fill("רון");
+    await member.getByRole("button", { name: "המשך" }).click();
+    await expect(member.getByRole("heading", { name: group, level: 1 })).toBeVisible();
+    await expect(member.getByText("נוסף על ידי דנה")).toBeVisible();
+
+    // equal permissions: the member can purchase and delete the creator's item
+    await member.getByRole("checkbox", { name: "סמן חלב כנרכש" }).click();
+    await expect(member.getByRole("region", { name: /נרכשו/ }).getByText("חלב")).toBeVisible();
+
+    // only the creator sees "delete group"
+    await member.getByRole("button", { name: "תפריט" }).click();
+    await expect(member.getByRole("menuitem", { name: "מחק קבוצה" })).toHaveCount(0);
+    await expect(member.getByRole("menuitem", { name: "העתק קישור לקבוצה" })).toBeVisible();
+    await member.keyboard.press("Escape");
+
+    await page.reload();
+    await page.getByRole("button", { name: "תפריט" }).click();
+    await page.getByRole("menuitem", { name: "מחק קבוצה" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "מחק קבוצה" }).click();
+    await expect(page).toHaveURL(/\/$/);
+
+    // the link is dead for everyone, immediately
+    await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(member.getByText("הקבוצה נמחקה או שהקישור אינו תקף")).toBeVisible();
+    await member.goto(url);
+    await expect(member.getByText("הקבוצה נמחקה או שהקישור אינו תקף")).toBeVisible();
+    await ctx.close();
+  });
+
+  test("joining by pasting the link on the home page", async ({ page, browser }) => {
+    const url = await createGroup(page, uniq("הדבקה"), "דנה");
+    const ctx = await browser.newContext({ locale: "he-IL", viewport: { width: 390, height: 844 } });
+    const other = await ctx.newPage();
+    await other.goto("/");
+    await other.getByPlaceholder("הדבק קישור לקבוצה").fill(url);
+    await other.getByRole("button", { name: "הצטרף" }).click();
+    await expect(other.getByRole("heading", { name: "איך לקרוא לך?" })).toBeVisible();
+    await ctx.close();
+  });
+
+  test("an unknown group link shows a clear message", async ({ page }) => {
+    await page.goto("/");
+    await page.getByLabel("השם שלך").fill("דנה");
+    await page.goto(`/g/${"0".repeat(48)}`);
+    await joinAs(page, `/g/${"0".repeat(48)}`, "דנה").catch(() => {});
+    await expect(page.getByText("הקבוצה נמחקה או שהקישור אינו תקף")).toBeVisible();
+  });
+});
