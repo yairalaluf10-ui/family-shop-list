@@ -14,7 +14,7 @@ A shopping list shared by a family or any group. No accounts: a secret link join
 - Create a group, share its link, join with a display name.
 - Items with a name, an optional quantity and a category (automatic from the name, editable, per-group custom categories, fallback "Other").
 - Duplicates: the same normalized name is merged or flagged, never added twice.
-- Mark purchased, restore, delete, delete all purchased. Active items show who added them.
+- Mark purchased, restore, delete, delete all purchased, and clear the whole list (any member; the group and link stay). Active items show who added them.
 - Items grouped by category and sorted alphabetically, with a "Purchased" section.
 - Realtime updates across devices; offline viewing and editing with automatic sync.
 - The group creator can delete the group, which invalidates the link.

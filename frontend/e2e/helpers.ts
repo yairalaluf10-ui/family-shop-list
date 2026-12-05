@@ -22,7 +22,7 @@ export async function addItem(page: Page, name: string, opts: { quantity?: strin
   const sheet = page.getByRole("dialog", { name: "הוספת פריט" });
   await sheet.getByLabel("שם הפריט").fill(name);
   if (opts.quantity) await sheet.getByLabel("כמות (אופציונלי)").fill(opts.quantity);
-  if (opts.category) await sheet.getByLabel("קטגוריה").pickCategory(sheet, opts.category);
+  if (opts.category) await pickCategory(sheet, opts.category);
   await sheet.getByRole("button", { name: "הוסף", exact: true }).click();
   await expect(sheet).toBeHidden();
 }

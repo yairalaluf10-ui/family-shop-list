@@ -121,6 +121,42 @@ test.describe("items", () => {
     await expect(page.getByText("חלב סויה")).toHaveCount(0);
   });
 
+  test("clear the whole list: cancel keeps it, confirm empties it for everyone, the group stays", async ({ page, browser }) => {
+    const url = await createGroup(page, uniq("ריקון"), "דנה");
+    for (const n of ["חלב", "לחם", "ביצים"]) await addItem(page, n);
+    await page.getByRole("checkbox", { name: "סמן לחם כנרכש" }).click();
+
+    const clear = async () => {
+      await page.getByRole("button", { name: "תפריט" }).click();
+      await page.getByRole("menuitem", { name: "נקה את כל הרשימה" }).click();
+    };
+    await clear();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByText("3 פריטים")).toBeVisible();
+    await dialog.getByRole("button", { name: "ביטול" }).click();
+    await expect(page.locator(".item-name")).toHaveCount(3);
+
+    const ctx = await browser.newContext({ locale: "he-IL", viewport: { width: 390, height: 844 } });
+    const other = await ctx.newPage();
+    await joinAs(other, url, "רון");
+    await expect(other.locator(".item-name")).toHaveCount(3);
+
+    await clear();
+    await dialog.getByRole("button", { name: "נקה הכול" }).click();
+    await expect(page.getByText("הרשימה ריקה")).toBeVisible();
+    await expect(page.getByRole("region", { name: /נרכשו/ })).toHaveCount(0);
+    await other.reload();
+    await expect(other.getByText("הרשימה ריקה")).toBeVisible();
+
+    // the group and link still work: items can be added again, and the menu entry is hidden while empty
+    await other.getByRole("button", { name: "תפריט" }).click();
+    await expect(other.getByRole("menuitem", { name: "נקה את כל הרשימה" })).toHaveCount(0);
+    await other.keyboard.press("Escape");
+    await addItem(page, "חלב");
+    await expect(page.locator(".item-name", { hasText: /^חלב$/ })).toBeVisible();
+    await ctx.close();
+  });
+
   test("quantity must be a number", async ({ page }) => {
     await createGroup(page, uniq("כמות"), "דנה");
     await page.getByRole("button", { name: "הוספת פריט" }).click();

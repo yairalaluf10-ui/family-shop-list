@@ -19,7 +19,7 @@ import { forgetGroup, getDisplayName, saveGroup, setDisplayName } from "../stora
 import { he } from "../strings";
 import type { Item, Snapshot } from "../types";
 
-type Dialog = { kind: "deleteGroup" } | { kind: "clearPurchased" } | { kind: "restore"; itemId: string } | null;
+type Dialog = { kind: "deleteGroup" } | { kind: "clearPurchased" } | { kind: "clearAll" } | { kind: "restore"; itemId: string } | null;
 
 export default function Group() {
   const { token = "" } = useParams();
@@ -193,6 +193,7 @@ export default function Group() {
                 <li role="none"><button role="menuitem" onClick={share}>{he.share}</button></li>
                 <li role="none"><button role="menuitem" onClick={copyLink}>{he.copyLink}</button></li>
                 <li role="none"><button role="menuitem" onClick={() => { setMenuOpen(false); forgetGroup(token); clearCache(localStorage, token); nav("/"); }}>{he.forget}</button></li>
+                {snap.items.length > 0 && <li role="none"><button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setDialog({ kind: "clearAll" }); }}>{he.clearAll}</button></li>}
                 {snap.isCreator && <li role="none"><button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setDialog({ kind: "deleteGroup" }); }}>{he.deleteGroup}</button></li>}
               </ul>
             </>
@@ -289,6 +290,16 @@ export default function Group() {
           danger
           onCancel={() => setDialog(null)}
           onConfirm={() => { setDialog(null); purchased.forEach((i) => sync.enqueue({ type: "delete", itemId: i.id })); }}
+        />
+      )}
+      {dialog?.kind === "clearAll" && (
+        <ConfirmDialog
+          title={he.clearAllTitle}
+          body={he.clearAllBody(snap.items.length)}
+          confirmLabel={he.clearAllConfirm}
+          danger
+          onCancel={() => setDialog(null)}
+          onConfirm={() => { setDialog(null); snap.items.forEach((i) => sync.enqueue({ type: "delete", itemId: i.id })); }}
         />
       )}
       {dialog?.kind === "restore" && (
