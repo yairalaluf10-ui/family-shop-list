@@ -27,6 +27,7 @@ export function categoryLabel(key: string, categories: Snapshot["categories"]): 
 }
 
 const collator = new Intl.Collator("he");
+const OTHER_KEY = "other";
 
 export interface CategoryGroup {
   key: string;
@@ -47,7 +48,11 @@ export function groupActive(items: Item[], categories: Snapshot["categories"]): 
       label: categoryLabel(key, categories),
       items: [...list].sort((a, b) => collator.compare(a.name, b.name)),
     }))
-    .sort((a, b) => collator.compare(a.label, b.label));
+    .sort((a, b) => {
+      // "Other" always goes last; the rest are alphabetical.
+      const rank = (g: CategoryGroup) => (g.key === OTHER_KEY ? 1 : 0);
+      return rank(a) - rank(b) || collator.compare(a.label, b.label);
+    });
 }
 
 export function purchasedItems(items: Item[]): Item[] {

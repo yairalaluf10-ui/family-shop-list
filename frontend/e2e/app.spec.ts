@@ -40,7 +40,7 @@ test.describe("items", () => {
 
     const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
     // each heading starts with its category icon (one per category)
-    expect(headings).toEqual(["📦אחר", "🍞לחם ומאפים", "🥛מוצרי חלב וביצים", "🍎פירות וירקות"]);
+    expect(headings).toEqual(["🍞לחם ומאפים", "🥛מוצרי חלב וביצים", "🍎פירות וירקות", "📦אחר"]);
     const produce = page.getByRole("region", { name: "פירות וירקות" });
     expect(await produce.locator(".item-name").allTextContents()).toEqual(["בננות", "עגבניות"]);
     await expect(produce.getByText("נוסף על ידי דנה").first()).toBeVisible();

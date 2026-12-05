@@ -43,6 +43,17 @@ describe("groupActive", () => {
     expect(groups.find((g) => g.key === "produce")!.items.map((i) => i.name)).toEqual(["בננות", "עגבניות"]);
     expect(groups.some((g) => g.key === "other")).toBe(false);
   });
+  it("always puts Other last, even though it sorts first alphabetically", () => {
+    const groups = groupActive(
+      [
+        item({ name: "x", category: "other" }),
+        item({ name: "חלב", category: "dairy" }),
+        item({ name: "אוכל לכלב", category: "חיות מחמד" }),
+      ],
+      cats,
+    );
+    expect(groups.map((g) => g.key)).toEqual(["חיות מחמד", "dairy", "other"]);
+  });
   it("returns nothing for an empty list", () => {
     expect(groupActive([], cats)).toEqual([]);
   });
