@@ -24,6 +24,11 @@ export const he = {
   share: "שתף",
   forget: "הסר מהמכשיר הזה",
   forgetHint: "הקבוצה נשארת לשאר החברים",
+  forgetTitle: "להסיר את הקבוצה מהמכשיר?",
+  forgetBody: (pending: number) =>
+    "הקבוצה תוסר מהרשימה במכשיר הזה בלבד. היא נשארת לשאר החברים, ואפשר לחזור אליה דרך הקישור." +
+    (pending === 0 ? "" : pending === 1 ? " שינוי אחד שעדיין לא סונכרן יאבד." : ` ${pending} שינויים שעדיין לא סונכרנו יאבדו.`),
+  forgetConfirm: "הסר",
   deleteGroup: "מחק קבוצה",
   deleteGroupHint: "נמחקת לכולם, הקישור מפסיק לעבוד",
   deleteGroupTitle: "למחוק את הקבוצה?",

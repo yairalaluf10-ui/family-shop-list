@@ -19,7 +19,7 @@ import { forgetGroup, getDisplayName, saveGroup, setDisplayName } from "../stora
 import { he } from "../strings";
 import type { Item, Snapshot } from "../types";
 
-type Dialog = { kind: "deleteGroup" } | { kind: "clearPurchased" } | { kind: "clearAll" } | { kind: "restore"; itemId: string } | null;
+type Dialog = { kind: "deleteGroup" } | { kind: "clearPurchased" } | { kind: "clearAll" } | { kind: "forget" } | { kind: "restore"; itemId: string } | null;
 
 export default function Group() {
   const { token = "" } = useParams();
@@ -195,7 +195,7 @@ export default function Group() {
               <ul className="menu" role="menu">
                 <li role="none"><button role="menuitem" onClick={share}>{he.share}</button></li>
                 <li role="none"><button role="menuitem" onClick={copyLink}>{he.copyLink}</button></li>
-                <li role="none"><button role="menuitem" onClick={() => { setMenuOpen(false); forgetGroup(token); clearCache(localStorage, token); nav("/"); }}>{he.forget}<small className="menu-hint">{he.forgetHint}</small></button></li>
+                <li role="none"><button role="menuitem" onClick={() => { setMenuOpen(false); setDialog({ kind: "forget" }); }}>{he.forget}<small className="menu-hint">{he.forgetHint}</small></button></li>
                 {snap.items.length > 0 && <li role="none"><button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setDialog({ kind: "clearAll" }); }}>{he.clearAll}<small className="menu-hint">{he.clearAllHint}</small></button></li>}
                 {snap.isCreator && <li role="none"><button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setDialog({ kind: "deleteGroup" }); }}>{he.deleteGroup}<small className="menu-hint">{he.deleteGroupHint}</small></button></li>}
               </ul>
@@ -299,6 +299,16 @@ export default function Group() {
           danger
           onCancel={() => setDialog(null)}
           onConfirm={() => { setDialog(null); snap.items.forEach((i) => sync.enqueue({ type: "delete", itemId: i.id })); }}
+        />
+      )}
+      {dialog?.kind === "forget" && (
+        <ConfirmDialog
+          title={he.forgetTitle}
+          body={he.forgetBody(st.pending)}
+          confirmLabel={he.forgetConfirm}
+          danger={st.pending > 0}
+          onCancel={() => setDialog(null)}
+          onConfirm={() => { setDialog(null); forgetGroup(token); clearCache(localStorage, token); nav("/"); }}
         />
       )}
       {dialog?.kind === "restore" && (

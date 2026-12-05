@@ -15,4 +15,9 @@ describe("Hebrew singular and plural", () => {
     expect(he.syncingBanner(1)).toBe("מסנכרן שינוי אחד…");
     expect(he.syncingBanner(5)).toBe("מסנכרן 5 שינויים…");
   });
+  it("remove-from-device warns only about unsynced changes", () => {
+    expect(he.forgetBody(0)).not.toContain("יאבד");
+    expect(he.forgetBody(1)).toContain("שינוי אחד שעדיין לא סונכרן יאבד");
+    expect(he.forgetBody(4)).toContain("4 שינויים שעדיין לא סונכרנו יאבדו");
+  });
 });

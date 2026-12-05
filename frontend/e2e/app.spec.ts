@@ -178,6 +178,37 @@ test.describe("items", () => {
     expect(top).toBe("dialog");
   });
 
+  test("remove from this device asks first; the group stays for others and can be reopened by link", async ({ page, browser }) => {
+    const name = uniq("הסרה");
+    const url = await createGroup(page, name, "דנה");
+    await addItem(page, "חלב");
+    const open = async () => {
+      await page.getByRole("button", { name: "תפריט" }).click();
+      await page.getByRole("menuitem", { name: "הסר מהמכשיר הזה" }).click();
+    };
+
+    await open();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog.getByText("בלבד")).toBeVisible();
+    await dialog.getByRole("button", { name: "ביטול" }).click();
+    await expect(page).toHaveURL(url);
+    await expect(page.locator(".item-name", { hasText: /^חלב$/ })).toBeVisible();
+
+    await open();
+    await dialog.getByRole("button", { name: "הסר", exact: true }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("link", { name })).toHaveCount(0);
+
+    // another member still sees the group; the link still works for the one who removed it
+    const ctx = await browser.newContext({ locale: "he-IL", viewport: { width: 390, height: 844 } });
+    const other = await ctx.newPage();
+    await joinAs(other, url, "רון");
+    await expect(other.locator(".item-name", { hasText: /^חלב$/ })).toBeVisible();
+    await ctx.close();
+    await page.goto(url);
+    await expect(page.locator(".item-name", { hasText: /^חלב$/ })).toBeVisible();
+  });
+
   test("quantity must be a number", async ({ page }) => {
     await createGroup(page, uniq("כמות"), "דנה");
     await page.getByRole("button", { name: "הוספת פריט" }).click();
