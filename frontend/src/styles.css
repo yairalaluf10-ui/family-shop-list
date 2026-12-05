@@ -197,3 +197,9 @@ input:focus, select:focus { border-color: var(--primary); outline: 2px solid var
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+.sync-banner {
+  margin: 0; padding: 8px 16px; text-align: center; font-size: 0.875rem;
+  background: #fff3cd; color: #664d03; border-bottom: 1px solid rgba(102, 77, 3, 0.15);
+}
+.sync-banner.is-syncing { background: #e8f5e9; color: #1b5e20; border-bottom-color: rgba(27, 94, 32, 0.15); }

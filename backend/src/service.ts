@@ -40,7 +40,9 @@ export type AddResult =
   | { result: "created"; item: ReturnType<typeof publicItem> }
   | { result: "already_exists"; itemId: string }
   | { result: "quantity_updated"; item: ReturnType<typeof publicItem> }
-  | { result: "already_purchased"; itemId: string; offerRestore: true };
+  | { result: "already_purchased"; itemId: string; offerRestore: true }
+  /** An offline create was replayed for an item that has since been deleted: deletion wins, nothing is added. */
+  | { result: "gone"; itemId: string };
 
 export function createService(repo: Repo, broadcaster: Broadcaster, now: () => number = Date.now) {
   const notify = (g: Group, kind: string, itemId?: string) => broadcaster.publish(g.token, { kind, itemId });
@@ -116,11 +118,20 @@ export function createService(repo: Repo, broadcaster: Broadcaster, now: () => n
       return { name: n };
     },
 
-    async addItem(token: string, body: { name?: unknown; quantity?: unknown; category?: unknown; displayName?: unknown }): Promise<AddResult> {
+    async addItem(token: string, body: { id?: unknown; ts?: unknown; name?: unknown; quantity?: unknown; category?: unknown; displayName?: unknown }): Promise<AddResult> {
       const g = await group(token);
       const name = requireText(body.name, "item_name", LIMITS.item);
       const quantity = quantityOf(body.quantity);
       const addedBy = requireText(body.displayName, "display_name", LIMITS.display);
+
+      // An offline client creates items under its own UUID, so replaying the same request is idempotent.
+      let clientId: string | undefined;
+      if (body.id !== undefined) {
+        if (typeof body.id !== "string" || !UUID.test(body.id)) throw new HttpError(400, "invalid_id");
+        clientId = body.id.toLowerCase();
+        const prior = await repo.getItem(g.id, clientId);
+        if (prior) return prior.deletedAt !== null ? { result: "gone", itemId: prior.id } : { result: "created", item: publicItem(prior) };
+      }
 
       for (let attempt = 0; attempt < 2; attempt++) {
         const existing = await repo.listItems(g.id);
@@ -134,9 +145,10 @@ export function createService(repo: Repo, broadcaster: Broadcaster, now: () => n
           return { result: "quantity_updated", item: publicItem(saved) };
         }
         const category = body.category === undefined || body.category === null || body.category === "" ? classify(name) : await validCategory(g, String(body.category));
-        const t = now();
+        const t = stamp(body.ts);
         try {
           const saved = await repo.createItem({
+            ...(clientId ? { id: clientId } : {}),
             groupId: g.id, name, quantity, category, addedBy, purchased: false, deletedAt: null, nameTs: t, categoryTs: t, purchasedTs: t,
           });
           await notify(g, "item_added", saved.id);

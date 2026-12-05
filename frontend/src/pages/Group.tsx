@@ -1,16 +1,22 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import ConfirmDialog from "../components/ConfirmDialog";
 import ItemSheet from "../components/ItemSheet";
 import { useToast } from "../components/Toast";
+import { decideAdd } from "../domain/duplicates";
+import { normalizeName } from "../domain/normalize";
 import { errorMessage } from "../errors";
+import { clearCache } from "../offline/cache";
+import { uuid } from "../offline/ops";
+import { subscribeToGroup } from "../offline/realtime";
+import { apiRemote } from "../offline/remote";
+import { GroupSync, type NoticeKind } from "../offline/sync";
 import { groupActive, purchasedItems } from "../logic";
 import { forgetGroup, getDisplayName, saveGroup, setDisplayName } from "../storage";
 import { he } from "../strings";
 import type { Item, Snapshot } from "../types";
 
-type Load = "loading" | "ok" | "gone" | "error";
 type Dialog = { kind: "deleteGroup" } | { kind: "clearPurchased" } | { kind: "restore"; itemId: string } | null;
 
 export default function Group() {
@@ -18,41 +24,57 @@ export default function Group() {
   const nav = useNavigate();
   const toast = useToast();
   const [name, setName] = useState(getDisplayName());
-  const [snap, setSnap] = useState<Snapshot | null>(null);
-  const [load, setLoad] = useState<Load>("loading");
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
   const [sheet, setSheet] = useState<{ item?: Item } | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showPurchased, setShowPurchased] = useState(true);
-  const snapRef = useRef<Snapshot | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const s = await api.getGroup(token, name);
-      snapRef.current = s;
-      setSnap(s);
-      setLoad("ok");
-      saveGroup({ token, name: s.group.name });
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404) {
-        forgetGroup(token);
-        setLoad("gone");
-      } else if (snapRef.current) toast.show(errorMessage(e), "error");
-      else setLoad("error");
-    }
-  }, [token, name, toast]);
+  // Offline-first engine: the UI reads `st.view` (server state + pending changes) and queues changes through `sync`.
+  const sync = useMemo(
+    () =>
+      new GroupSync({
+        token,
+        kv: localStorage,
+        remote: apiRemote(token, name),
+        onNotice: (k: NoticeKind) => toastRef.current.show(k === "itemGone" ? he.itemGone : k === "duplicateName" ? he.droppedDuplicate : he.droppedRejected, "warn"),
+      }),
+    [token, name],
+  );
+  const st = useSyncExternalStore(sync.subscribe, sync.getState);
+  const snap = st.view;
+  const load = st.gone ? "gone" : !snap && st.failed ? "error" : snap ? "ok" : "loading";
 
   useEffect(() => {
     if (!name) return;
-    void refresh();
-    const onVisible = () => document.visibilityState === "visible" && void refresh();
+    void sync.sync();
+    const run = () => void sync.sync();
+    const onVisible = () => document.visibilityState === "visible" && run();
+    const up = () => sync.setOnline(true);
+    const down = () => sync.setOnline(false);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
+    window.addEventListener("online", up);
+    window.addEventListener("offline", down);
+    const stopRealtime = subscribeToGroup(token, run);
+    const poll = window.setInterval(() => document.visibilityState === "visible" && run(), 20_000); // fallback if realtime drops
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
+      window.removeEventListener("online", up);
+      window.removeEventListener("offline", down);
+      stopRealtime();
+      window.clearInterval(poll);
     };
-  }, [name, refresh]);
+  }, [name, token, sync]);
+
+  useEffect(() => {
+    if (snap) saveGroup({ token, name: snap.group.name });
+  }, [token, snap?.group.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (st.gone) forgetGroup(token);
+  }, [st.gone, token]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -60,22 +82,6 @@ export default function Group() {
     document.addEventListener("keydown", close);
     return () => document.removeEventListener("keydown", close);
   }, [menuOpen]);
-
-  /** Run an action, then refresh. Item/group errors are shown in Hebrew; a deleted group ends the session. */
-  async function act(fn: () => Promise<void>) {
-    try {
-      await fn();
-      await refresh();
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 404 && e.code === "group_not_found") {
-        forgetGroup(token);
-        setLoad("gone");
-      } else if (e instanceof ApiError && (e.status === 410 || e.code === "item_not_found")) {
-        toast.show(he.itemGone, "warn");
-        await refresh();
-      } else toast.show(errorMessage(e), "error");
-    }
-  }
 
   const link = `${window.location.origin}/g/${token}`;
   async function copyLink() {
@@ -101,51 +107,43 @@ export default function Group() {
   }
 
   async function submitItem(v: { name: string; quantity: number | null; category: string | null }) {
+    if (!snap) return;
     const editing = sheet?.item;
-    try {
-      if (editing) {
-        const body: Parameters<typeof api.editItem>[2] = {};
-        if (v.name !== editing.name) body.name = v.name;
-        if (v.category && v.category !== editing.category) body.category = v.category;
-        if (v.quantity !== editing.quantity) {
-          body.quantity = v.quantity;
-          body.baseQuantity = editing.quantity;
-        }
-        if (Object.keys(body).length) await api.editItem(token, editing.id, body);
-        toast.show(he.saved);
-      } else {
-        const r = await api.addItem(token, { name: v.name, quantity: v.quantity, ...(v.category ? { category: v.category } : {}), displayName: name });
-        if (r.result === "created") toast.show(he.itemAdded);
-        else if (r.result === "already_exists") toast.show(he.itemExists, "warn");
-        else if (r.result === "quantity_updated") toast.show(he.quantityUpdated(String(r.item.quantity)), "info");
-        else setDialog({ kind: "restore", itemId: r.itemId });
+    if (editing) {
+      const taken = snap.items.some((i) => i.id !== editing.id && normalizeName(i.name) === normalizeName(v.name));
+      if (taken) throw new Error(he.duplicateName);
+      const body: { name?: string; category?: string; quantity?: number | null; baseQuantity?: number | null } = {};
+      if (v.name !== editing.name) body.name = v.name;
+      if (v.category && v.category !== editing.category) body.category = v.category;
+      if (v.quantity !== editing.quantity) {
+        body.quantity = v.quantity;
+        body.baseQuantity = editing.quantity;
       }
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 410 || e.code === "item_not_found")) {
+      if (Object.keys(body).length) sync.enqueue({ type: "edit", itemId: editing.id, ...body });
+      toast.show(he.saved);
+    } else {
+      const d = decideAdd(snap.items, { name: v.name, quantity: v.quantity });
+      if (d.action === "warn_exists") toast.show(he.itemExists, "warn");
+      else if (d.action === "warn_purchased") {
         setSheet(null);
-        toast.show(he.itemGone, "warn");
-        await refresh();
+        setDialog({ kind: "restore", itemId: d.itemId });
         return;
+      } else {
+        sync.enqueue({ type: "add", itemId: uuid(), name: v.name, quantity: v.quantity, ...(v.category ? { category: v.category } : {}), displayName: name });
+        if (d.action === "update_quantity") toast.show(he.quantityUpdated(String(d.quantity)), "info");
+        else toast.show(he.itemAdded);
       }
-      if (e instanceof ApiError && e.code === "duplicate_name") throw new Error(he.duplicateName);
-      throw new Error(errorMessage(e));
     }
     setSheet(null);
-    await refresh();
   }
 
   async function createCategory(n: string): Promise<string> {
-    try {
-      const r = await api.addCategory(token, n);
-      return r.name;
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
-        // already exists (predefined name or a concurrent add): reuse the typed name if it is already custom
-        if (snapRef.current?.categories.custom.some((c) => c.toLowerCase() === n.toLowerCase())) return n;
-        throw new Error(he.categoryExists);
-      }
-      throw new Error(errorMessage(e));
-    }
+    const key = normalizeName(n);
+    const custom = snap?.categories.custom.find((c) => normalizeName(c) === key);
+    if (custom) return custom; // already exists in this group: reuse
+    if (snap?.categories.predefined.some((c) => normalizeName(c.he) === key || normalizeName(c.en) === key)) throw new Error(he.categoryExists);
+    sync.enqueue({ type: "addCategory", name: n.trim() });
+    return n.trim();
   }
 
   // --- first entry: ask for the display name ---
@@ -164,7 +162,7 @@ export default function Group() {
     return (
       <main className="page center">
         <p>{he.networkError}</p>
-        <button className="btn btn-primary" onClick={() => { setLoad("loading"); void refresh(); }}>
+        <button className="btn btn-primary" onClick={() => void sync.sync()}>
           {he.retry}
         </button>
       </main>
@@ -191,13 +189,19 @@ export default function Group() {
               <ul className="menu" role="menu">
                 <li role="none"><button role="menuitem" onClick={share}>{he.share}</button></li>
                 <li role="none"><button role="menuitem" onClick={copyLink}>{he.copyLink}</button></li>
-                <li role="none"><button role="menuitem" onClick={() => { setMenuOpen(false); forgetGroup(token); nav("/"); }}>{he.forget}</button></li>
+                <li role="none"><button role="menuitem" onClick={() => { setMenuOpen(false); forgetGroup(token); clearCache(localStorage, token); nav("/"); }}>{he.forget}</button></li>
                 {snap.isCreator && <li role="none"><button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setDialog({ kind: "deleteGroup" }); }}>{he.deleteGroup}</button></li>}
               </ul>
             </>
           )}
         </div>
       </header>
+
+      {(!st.online || st.pending > 0) && (
+        <div className={`sync-banner${st.online ? " is-syncing" : ""}`} role="status">
+          {st.online ? he.syncingBanner(st.pending) : he.offlineBanner(st.pending)}
+        </div>
+      )}
 
       <main className="list-area">
         {groups.length === 0 && purchased.length === 0 && <p className="empty">{he.emptyList}</p>}
@@ -207,7 +211,7 @@ export default function Group() {
             <h2 id={`cat-${idx}`} className="category-title">{g.label}</h2>
             <ul className="plain-list card-list">
               {g.items.map((i) => (
-                <ItemRow key={i.id} item={i} onToggle={() => act(async () => void (await api.purchase(token, i.id)))} onOpen={() => setSheet({ item: i })} />
+                <ItemRow key={i.id} item={i} onToggle={() => sync.enqueue({ type: "purchase", itemId: i.id })} onOpen={() => setSheet({ item: i })} />
               ))}
             </ul>
           </section>
@@ -224,7 +228,7 @@ export default function Group() {
               <>
                 <ul className="plain-list card-list">
                   {purchased.map((i) => (
-                    <ItemRow key={i.id} item={i} onToggle={() => act(async () => void (await api.restore(token, i.id)))} onOpen={() => setSheet({ item: i })} />
+                    <ItemRow key={i.id} item={i} onToggle={() => sync.enqueue({ type: "restore", itemId: i.id })} onOpen={() => setSheet({ item: i })} />
                   ))}
                 </ul>
                 <button className="btn btn-danger-ghost btn-block" onClick={() => setDialog({ kind: "clearPurchased" })}>
@@ -246,7 +250,7 @@ export default function Group() {
           categories={snap.categories}
           onSubmit={submitItem}
           onCreateCategory={createCategory}
-          onDelete={sheet.item ? () => { const id = sheet.item!.id; setSheet(null); void act(async () => void (await api.deleteItem(token, id))); } : undefined}
+          onDelete={sheet.item ? () => { const id = sheet.item!.id; setSheet(null); sync.enqueue({ type: "delete", itemId: id }); } : undefined}
           onClose={() => setSheet(null)}
         />
       )}
@@ -263,6 +267,7 @@ export default function Group() {
             try {
               await api.deleteGroup(token, name);
               forgetGroup(token);
+              clearCache(localStorage, token);
               nav("/");
             } catch (e) {
               toast.show(errorMessage(e), "error");
@@ -277,7 +282,7 @@ export default function Group() {
           confirmLabel={he.delete}
           danger
           onCancel={() => setDialog(null)}
-          onConfirm={() => { setDialog(null); void act(async () => void (await api.clearPurchased(token))); }}
+          onConfirm={() => { setDialog(null); purchased.forEach((i) => sync.enqueue({ type: "delete", itemId: i.id })); }}
         />
       )}
       {dialog?.kind === "restore" && (
@@ -286,7 +291,7 @@ export default function Group() {
           body={he.alreadyPurchasedBody}
           confirmLabel={he.restore}
           onCancel={() => setDialog(null)}
-          onConfirm={() => { const id = dialog.itemId; setDialog(null); void act(async () => void (await api.restore(token, id))); }}
+          onConfirm={() => { const id = dialog.itemId; setDialog(null); sync.enqueue({ type: "restore", itemId: id }); }}
         />
       )}
     </div>

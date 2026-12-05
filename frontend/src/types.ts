@@ -25,4 +25,5 @@ export type AddResult =
   | { result: "created"; item: Item }
   | { result: "already_exists"; itemId: string }
   | { result: "quantity_updated"; item: Item }
-  | { result: "already_purchased"; itemId: string; offerRestore: true };
+  | { result: "already_purchased"; itemId: string; offerRestore: true }
+  | { result: "gone"; itemId: string };

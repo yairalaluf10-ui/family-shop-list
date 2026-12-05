@@ -46,7 +46,8 @@ export class MemoryRepo implements Repo {
   }
   async createItem(n: NewItem) {
     this.assertUnique(n);
-    const item: Item = { ...n, id: randomUUID() };
+    const item: Item = { ...n, id: n.id ?? randomUUID() };
+    if (this.items.has(item.id)) throw new HttpError(409, "id_conflict");
     this.items.set(item.id, item);
     return { ...item };
   }

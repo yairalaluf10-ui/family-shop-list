@@ -14,6 +14,7 @@ const toItem = (r: ItemRow): Item => ({
   nameTs: ms(r.name_ts)!, categoryTs: ms(r.category_ts)!, purchasedTs: ms(r.purchased_ts)!,
 });
 const toRow = (i: NewItem) => ({
+  ...(i.id ? { id: i.id } : {}),
   group_id: i.groupId, name: i.name, quantity: i.quantity, category: i.category, added_by: i.addedBy,
   purchased: i.purchased, deleted_at: iso(i.deletedAt), name_ts: iso(i.nameTs), category_ts: iso(i.categoryTs),
   purchased_ts: iso(i.purchasedTs), updated_at: new Date().toISOString(),

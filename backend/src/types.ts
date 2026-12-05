@@ -13,7 +13,8 @@ export interface Item extends ItemState {
   addedBy: string;
 }
 
-export type NewItem = Omit<Item, "id">;
+/** `id` is optional so an offline client can create an item under its own UUID (idempotent replays). */
+export type NewItem = Omit<Item, "id"> & { id?: string };
 
 export class HttpError extends Error {
   constructor(
