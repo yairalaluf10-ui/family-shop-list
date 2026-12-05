@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupActive, parseQuantityInput, parseToken, purchasedItems } from "./logic";
+import { groupActive, parseQuantityInput, parseToken, publicOrigin, purchasedItems, routeForUrl } from "./logic";
 import type { Item, Snapshot } from "./types";
 
 const cats: Snapshot["categories"] = {
@@ -63,5 +63,22 @@ describe("purchasedItems / quantity input", () => {
     expect(parseQuantityInput("abc")).toBeUndefined();
     expect(parseQuantityInput("-1")).toBeUndefined();
     expect(parseQuantityInput("1000001")).toBeUndefined();
+  });
+});
+
+describe("deep links and public links", () => {
+  const t = "a".repeat(48);
+  it("maps a group link to the in-app route and ignores others", () => {
+    expect(routeForUrl(`https://app.example.com/g/${t}`)).toBe(`/g/${t}`);
+    expect(routeForUrl(`https://app.example.com/g/${t}?x=1#y`)).toBe(`/g/${t}`);
+    expect(routeForUrl("https://app.example.com/")).toBeNull();
+    expect(routeForUrl("https://app.example.com/g/short")).toBeNull();
+    expect(routeForUrl("javascript:alert(1)")).toBeNull();
+  });
+  it("uses the configured public origin only when it is a plain https origin", () => {
+    expect(publicOrigin("https://shop.example.com/", "https://localhost")).toBe("https://shop.example.com");
+    expect(publicOrigin(undefined, "https://localhost")).toBe("https://localhost");
+    expect(publicOrigin("http://shop.example.com", "https://localhost")).toBe("https://localhost");
+    expect(publicOrigin("https://x.com/path", "https://localhost")).toBe("https://localhost");
   });
 });

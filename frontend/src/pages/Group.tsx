@@ -12,7 +12,8 @@ import { uuid } from "../offline/ops";
 import { subscribeToGroup } from "../offline/realtime";
 import { apiRemote } from "../offline/remote";
 import { GroupSync, type NoticeKind } from "../offline/sync";
-import { groupActive, purchasedItems } from "../logic";
+import { groupActive, publicOrigin, purchasedItems } from "../logic";
+import { nativeShare } from "../native";
 import { forgetGroup, getDisplayName, saveGroup, setDisplayName } from "../storage";
 import { he } from "../strings";
 import type { Item, Snapshot } from "../types";
@@ -83,7 +84,7 @@ export default function Group() {
     return () => document.removeEventListener("keydown", close);
   }, [menuOpen]);
 
-  const link = `${window.location.origin}/g/${token}`;
+  const link = `${publicOrigin(import.meta.env.VITE_PUBLIC_URL as string | undefined, window.location.origin)}/g/${token}`;
   async function copyLink() {
     setMenuOpen(false);
     try {
@@ -95,6 +96,7 @@ export default function Group() {
   }
   async function share() {
     setMenuOpen(false);
+    if (await nativeShare(snap?.group.name ?? he.appName, link)) return;
     if (navigator.share) {
       try {
         await navigator.share({ title: snap?.group.name ?? he.appName, url: link });

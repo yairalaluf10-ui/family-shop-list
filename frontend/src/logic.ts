@@ -10,6 +10,18 @@ export function parseToken(input: string): string | null {
   return m ? m[1]!.toLowerCase() : null;
 }
 
+/** Route inside the app for an incoming link (App Link / Universal Link / pasted URL), or null if it is not a group link. */
+export function routeForUrl(url: string): string | null {
+  const t = parseToken(url);
+  return t ? `/g/${t}` : null;
+}
+
+/** Base for links we hand out. In the native shell location.origin is https://localhost, so a public URL must be configured. */
+export function publicOrigin(configured: string | undefined, current: string): string {
+  const c = (configured ?? "").trim().replace(/\/+$/, "");
+  return /^https:\/\/[^/\s]+$/.test(c) ? c : current;
+}
+
 export function categoryLabel(key: string, categories: Snapshot["categories"]): string {
   return categories.predefined.find((c) => c.key === key)?.he ?? key;
 }

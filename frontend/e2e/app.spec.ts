@@ -214,3 +214,14 @@ test.describe("sharing, permissions and group deletion", () => {
     await expect(page.getByText("הקבוצה נמחקה או שהקישור אינו תקף")).toBeVisible();
   });
 });
+
+test.describe("link verification files for the native apps", () => {
+  test("assetlinks.json and apple-app-site-association are served as JSON, unrewritten by the SPA fallback", async ({ request }) => {
+    const a = await request.get("/.well-known/assetlinks.json");
+    expect(a.ok()).toBe(true);
+    expect(JSON.parse(await a.text())[0].target.package_name).toBe("app.shoplist.family");
+    const b = await request.get("/apple-app-site-association");
+    expect(b.ok()).toBe(true);
+    expect(JSON.parse(await b.text()).applinks.details[0].components[0]["/"]).toBe("/g/*");
+  });
+});

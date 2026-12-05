@@ -1,0 +1,5 @@
+* text=auto
+gradlew text eol=lf
+*.sh text eol=lf
+*.pbxproj text eol=lf
+*.swift text eol=lf

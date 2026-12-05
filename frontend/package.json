@@ -14,6 +14,9 @@
     "node": ">=20"
   },
   "devDependencies": {
+    "@capacitor/android": "9.1.0",
+    "@capacitor/cli": "9.1.0",
+    "@capacitor/ios": "9.1.0",
     "@playwright/test": "^1.65.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
@@ -23,6 +26,9 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.1.0",
+    "@capacitor/share": "9.0.2",
     "@supabase/realtime-js": "2.120.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
