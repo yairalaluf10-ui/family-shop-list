@@ -182,6 +182,9 @@ export default function Group() {
           <span aria-hidden="true">›</span>
         </Link>
         <h1 className="topbar-title">{snap.group.name}</h1>
+        <button className="add-btn" aria-label={he.addItem} onClick={() => setSheet({})}>
+          <span aria-hidden="true">+</span>
+        </button>
         <div className="menu-wrap">
           <button className="icon-btn" aria-label={he.menu} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
             <span aria-hidden="true">⋮</span>
@@ -246,10 +249,6 @@ export default function Group() {
           </section>
         )}
       </main>
-
-      <button className="fab" aria-label={he.addItem} onClick={() => setSheet({})}>
-        <span aria-hidden="true">+</span>
-      </button>
 
       {sheet && (
         <ItemSheet
