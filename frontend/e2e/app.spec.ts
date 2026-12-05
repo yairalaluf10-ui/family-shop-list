@@ -130,6 +130,11 @@ test.describe("items", () => {
       await page.getByRole("button", { name: "תפריט" }).click();
       await page.getByRole("menuitem", { name: "נקה את כל הרשימה" }).click();
     };
+    // the menu explains what each removal does
+    await page.getByRole("button", { name: "תפריט" }).click();
+    await expect(page.getByRole("menuitem", { name: "הסר מהמכשיר הזה" })).toContainText("הקבוצה נשארת לשאר החברים");
+    await expect(page.getByRole("menuitem", { name: "מחק קבוצה" })).toContainText("נמחקת לכולם");
+    await page.keyboard.press("Escape");
     await clear();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog.getByText("3 פריטים")).toBeVisible();
