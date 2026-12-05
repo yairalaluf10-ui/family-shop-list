@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { categoryIcon } from "../categoryIcons";
 import { parseQuantityInput } from "../logic";
 import { he } from "../strings";
 import type { Item, Snapshot } from "../types";
@@ -79,12 +80,12 @@ export default function ItemSheet({ item, categories, onSubmit, onCreateCategory
             {!editing && <option value="">{he.autoCategory}</option>}
             {categories.predefined.map((c) => (
               <option key={c.key} value={c.key}>
-                {c.he}
+                {categoryIcon(c.key)} {c.he}
               </option>
             ))}
             {categories.custom.map((c) => (
               <option key={c} value={c}>
-                {c}
+                {categoryIcon(c, true)} {c}
               </option>
             ))}
             <option value={NEW}>{he.newCategory}</option>

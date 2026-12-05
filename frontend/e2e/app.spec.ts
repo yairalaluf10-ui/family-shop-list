@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { addItem, createGroup, joinAs, uniq } from "./helpers";
+import { addItem, createGroup, joinAs, pickCategory, uniq } from "./helpers";
 
 test.describe("home", () => {
   test("is Hebrew and right-to-left", async ({ page }) => {
@@ -39,7 +39,8 @@ test.describe("items", () => {
     for (const n of ["עגבניות", "חלב", "בננות", "לחם", "xyzzy"]) await addItem(page, n);
 
     const headings = await page.getByRole("heading", { level: 2 }).allTextContents();
-    expect(headings).toEqual(["אחר", "לחם ומאפים", "מוצרי חלב וביצים", "פירות וירקות"]);
+    // each heading starts with its category icon (one per category)
+    expect(headings).toEqual(["📦אחר", "🍞לחם ומאפים", "🥛מוצרי חלב וביצים", "🍎פירות וירקות"]);
     const produce = page.getByRole("region", { name: "פירות וירקות" });
     expect(await produce.locator(".item-name").allTextContents()).toEqual(["בננות", "עגבניות"]);
     await expect(produce.getByText("נוסף על ידי דנה").first()).toBeVisible();
@@ -109,7 +110,7 @@ test.describe("items", () => {
 
     await sheet.getByLabel("שם הפריט").fill("חלב סויה");
     await sheet.getByLabel("כמות (אופציונלי)").fill("4");
-    await sheet.getByLabel("קטגוריה").selectOption({ label: "משקאות" });
+    await pickCategory(sheet, "משקאות");
     await sheet.getByRole("button", { name: "שמור" }).click();
     const drinks = page.getByRole("region", { name: "משקאות" });
     await expect(drinks.getByText("חלב סויה")).toBeVisible();

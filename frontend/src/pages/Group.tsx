@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
+import { categoryIcon } from "../categoryIcons";
 import ConfirmDialog from "../components/ConfirmDialog";
 import ItemSheet from "../components/ItemSheet";
 import { useToast } from "../components/Toast";
@@ -210,7 +211,10 @@ export default function Group() {
 
         {groups.map((g, idx) => (
           <section key={g.key} aria-labelledby={`cat-${idx}`} className="category">
-            <h2 id={`cat-${idx}`} className="category-title">{g.label}</h2>
+            <h2 id={`cat-${idx}`} className="category-title">
+              <span className="category-icon" aria-hidden="true">{categoryIcon(g.key, snap?.categories.custom.includes(g.key))}</span>
+              {g.label}
+            </h2>
             <ul className="plain-list card-list">
               {g.items.map((i) => (
                 <ItemRow key={i.id} item={i} onToggle={() => sync.enqueue({ type: "purchase", itemId: i.id })} onOpen={() => setSheet({ item: i })} />
