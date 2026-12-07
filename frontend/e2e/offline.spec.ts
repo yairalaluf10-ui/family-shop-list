@@ -46,6 +46,44 @@ test.describe("offline", () => {
     await other.ctx.close();
   });
 
+  test("removing from this device while offline warns about unsynced changes; cancelling keeps them and they sync later", async ({ page, context, browser }) => {
+    const url = await createGroup(page, uniq("הסרה-אופליין"), "דנה");
+    await addItem(page, "חלב");
+    const open = async () => {
+      await page.getByRole("button", { name: "תפריט" }).click();
+      await page.getByRole("menuitem", { name: "הסר מהמכשיר הזה" }).click();
+    };
+    const dialog = page.getByRole("alertdialog");
+
+    // online and fully synced: no warning
+    await open();
+    await expect(dialog.getByText("שעדיין לא סונכרנ")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "ביטול" }).click();
+
+    // offline with one unsynced change: singular warning
+    await context.setOffline(true);
+    await addItem(page, "לחם");
+    await open();
+    await expect(dialog.getByText("שינוי אחד שעדיין לא סונכרן יאבד")).toBeVisible();
+    await dialog.getByRole("button", { name: "ביטול" }).click();
+
+    // two unsynced changes: plural warning, and the confirm button is styled as dangerous
+    await page.getByRole("checkbox", { name: "סמן חלב כנרכש" }).click();
+    await open();
+    await expect(dialog.getByText("2 שינויים שעדיין לא סונכרנו יאבדו")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "הסר", exact: true })).toHaveClass(/btn-danger/);
+    await dialog.getByRole("button", { name: "ביטול" }).click();
+
+    // cancelling lost nothing: the changes are still pending and reach the server on reconnect
+    await expect(page.getByRole("status").filter({ hasText: "אין חיבור" })).toContainText("2 שינויים");
+    await context.setOffline(false);
+    await expect(page.locator(".sync-banner")).toHaveCount(0);
+    const other = await member(browser, url, "רון");
+    await expect(item(other.page, "לחם")).toBeVisible();
+    await expect(other.page.getByRole("region", { name: /נרכשו/ }).locator(".item-name", { hasText: /^חלב$/ })).toBeVisible();
+    await other.ctx.close();
+  });
+
   test("the app reopens offline from the cache and still shows the list and accepts changes", async ({ page, context }) => {
     await createGroup(page, uniq("מטמון"), "דנה");
     await addItem(page, "חלב");
