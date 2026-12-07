@@ -36,6 +36,12 @@ describe("classify", () => {
     expect(classify("toilet paper")).toBe("hygiene");
     expect(classify("נייר טואלט")).toBe("hygiene");
   });
+  it("oils go to pantry even when the name contains a fruit or vegetable", () => {
+    for (const n of ["שמן אבוקדו", "השמן אבוקדו", "שמן קוקוס", "שמן קנולה", "שמן שומשום", "שמן לימון", "avocado oil", "Coconut Oil"]) expect(classify(n), n).toBe("pantry");
+    expect(classify("שמן זית")).toBe("pantry");
+    expect(classify("אבוקדו")).toBe("produce"); // the fruit itself is unchanged
+    expect(classify("לימון")).toBe("produce");
+  });
   it("falls back to Other", () => {
     expect(classify("xyzzy")).toBe("other");
     expect(classify("   ")).toBe("other");

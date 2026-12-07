@@ -26,7 +26,7 @@ export const CATEGORY_KEYWORDS: Record<string, string[]> = {
   dairy: ["חלב", "גבינה", "יוגורט", "שמנת", "חמאה", "ביצים", "ביצה", "קוטג", "milk", "cheese", "yogurt", "yoghurt", "cream", "butter", "eggs", "egg", "cottage"],
   meat_fish: ["עוף", "בשר", "דג", "דגים", "סלמון", "שניצל", "נקניק", "חזה עוף", "טונה", "chicken", "beef", "meat", "fish", "salmon", "steak", "sausage", "tuna"],
   bakery: ["לחם", "פיתה", "פיתות", "לחמניה", "לחמניות", "חלה", "בגט", "עוגה", "bread", "pita", "bagel", "baguette", "challah", "cake", "roll", "rolls"],
-  pantry: ["אורז", "פסטה", "קמח", "סוכר", "מלח", "שמן", "קפה", "תה", "עדשים", "שימורים", "רסק עגבניות", "rice", "pasta", "flour", "sugar", "salt", "oil", "coffee", "tea", "lentils", "beans", "cereal"],
+  pantry: ["אורז", "פסטה", "קמח", "סוכר", "מלח", "שמן", "קפה", "תה", "עדשים", "שימורים", "רסק עגבניות", "שמן אבוקדו", "שמן קנולה", "שמן קוקוס", "שמן שומשום", "שמן חמניות", "שמן תירס", "שמן סויה", "שמן שקדים", "שמן לימון", "avocado oil", "coconut oil", "sesame oil", "canola oil", "sunflower oil", "almond oil", "rice", "pasta", "flour", "sugar", "salt", "oil", "coffee", "tea", "lentils", "beans", "cereal"],
   frozen: ["גלידה", "קפוא", "קפואים", "פיצה קפואה", "ice cream", "frozen"],
   drinks: ["מים", "מיץ", "קולה", "בירה", "יין", "סודה", "water", "juice", "cola", "beer", "wine", "soda"],
   snacks: ["שוקולד", "במבה", "ביסלי", "עוגיות", "חטיף", "חטיפים", "סוכריות", "chocolate", "chips", "cookies", "candy", "snack", "snacks"],
