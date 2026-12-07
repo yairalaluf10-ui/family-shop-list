@@ -77,6 +77,21 @@ export function buildApp(
 
   // Routes live in a plugin that loads after the rate limiter, so the limiter's route hook sees every one of them.
   void app.register(async (app) => {
+    // Delete-group attempts per group token (any IP). Kept by hand rather than as a route-level plugin limit, because a
+    // route-level limit would replace the per-IP limit on this route and random tokens could then be tried without bound.
+    const DELETE_WINDOW_MS = 10 * 60_000;
+    const attempts = new Map<string, { n: number; until: number }>();
+    const deleteAttemptAllowed = (token: string): number | null => {
+      if (!limits) return null;
+      const now = Date.now();
+      if (attempts.size > 5000) for (const [k, v] of attempts) if (v.until <= now) attempts.delete(k);
+      let e = attempts.get(token);
+      if (!e || e.until <= now) attempts.set(token, (e = { n: 0, until: now + DELETE_WINDOW_MS }));
+      if (e.n >= limits.deleteGroup) return Math.ceil((e.until - now) / 1000);
+      e.n++;
+      return null;
+    };
+
     const env = () => process.env.APP_ENV ?? process.env.RAILWAY_ENVIRONMENT_NAME ?? "local";
     app.get("/health", async () => ({ status: "ok", env: env() }));
 
@@ -93,8 +108,9 @@ export function buildApp(
     );
     app.delete<TokenParams>(
       "/g/:token",
-      { config: { rateLimit: limits ? { max: limits.deleteGroup, timeWindow: 600_000, keyGenerator: (req: { params: unknown }) => String((req.params as { token?: string }).token) } : false } },
       async (req, reply) => {
+      const wait = deleteAttemptAllowed(req.params.token);
+      if (wait !== null) return reply.status(429).header("retry-after", String(wait)).send({ error: "rate_limited" });
       await service.deleteGroup(req.params.token, ((req.body ?? {}) as Body).displayName);
       return reply.status(204).send();
     },

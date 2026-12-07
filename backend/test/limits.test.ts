@@ -59,6 +59,16 @@ describe("rate limiting", () => {
   });
 });
 
+describe("rate limiting: delete-group is also limited per IP", () => {
+  it("random tokens on the delete route cannot be used to bypass the per-IP limit", async () => {
+    const app = buildApp(createService(new MemoryRepo(), noBroadcast), { rateLimit: { general: 3, deleteGroup: 100 } });
+    const del = (n: number, ip = "10.0.0.1") => app.inject({ method: "DELETE", url: `/g/${"a".repeat(47)}${n}`, remoteAddress: ip, payload: { displayName: "x" } });
+    for (let i = 0; i < 3; i++) expect((await del(i)).statusCode).toBe(404);
+    expect((await del(3)).statusCode).toBe(429);
+    expect((await del(4, "10.0.0.2")).statusCode).toBe(404); // another client is not affected
+  });
+});
+
 describe("group size caps", () => {
   const setup = async (limits = { items: 3, categories: 2 }) => {
     const app = buildApp(createService(new MemoryRepo(), noBroadcast, Date.now, limits));
