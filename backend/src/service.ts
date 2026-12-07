@@ -1,6 +1,7 @@
 import { PREDEFINED_CATEGORIES } from "./domain/categories.js";
 import { classify } from "./domain/classify.js";
 import { decideAdd } from "./domain/duplicates.js";
+import { GROUP_LIMITS, type GroupLimits } from "./domain/limits.js";
 import { applyChange, type ItemChange } from "./domain/merge.js";
 import { cleanName, maxQuantity, normalizeName, parseQuantity, type Quantity } from "./domain/normalize.js";
 import { HttpError, type Broadcaster, type Group, type Item, type Repo } from "./types.js";
@@ -44,7 +45,7 @@ export type AddResult =
   /** An offline create was replayed for an item that has since been deleted: deletion wins, nothing is added. */
   | { result: "gone"; itemId: string };
 
-export function createService(repo: Repo, broadcaster: Broadcaster, now: () => number = Date.now) {
+export function createService(repo: Repo, broadcaster: Broadcaster, now: () => number = Date.now, limits: GroupLimits = GROUP_LIMITS) {
   const notify = (g: Group, kind: string, itemId?: string) => broadcaster.publish(g.token, { kind, itemId });
 
   async function group(token: string): Promise<Group> {
@@ -113,6 +114,9 @@ export function createService(repo: Repo, broadcaster: Broadcaster, now: () => n
       const n = requireText(name, "category_name", LIMITS.category);
       if (PREDEFINED_CATEGORIES.some((c) => normalizeName(c.he) === normalizeName(n) || normalizeName(c.en) === normalizeName(n) || c.key === normalizeName(n)))
         throw new HttpError(409, "category_exists");
+      const custom = await repo.listCategories(g.id);
+      const known = custom.some((c) => normalizeName(c) === normalizeName(n));
+      if (!known && custom.length >= limits.categories) throw new HttpError(409, "category_limit");
       await repo.addCategory(g.id, n);
       await notify(g, "categories_changed");
       return { name: n };
@@ -144,6 +148,7 @@ export function createService(repo: Repo, broadcaster: Broadcaster, now: () => n
           await notify(g, "item_updated", saved.id);
           return { result: "quantity_updated", item: publicItem(saved) };
         }
+        if (existing.length >= limits.items) throw new HttpError(409, "item_limit"); // merges and warnings above are still allowed when full
         const category = body.category === undefined || body.category === null || body.category === "" ? classify(name) : await validCategory(g, String(body.category));
         const t = stamp(body.ts);
         try {

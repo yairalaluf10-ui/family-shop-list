@@ -44,6 +44,7 @@ Environment variables:
 | Service | Variable | Purpose |
 |---|---|---|
 | backend | `APP_ENV` | `local` (default), `development`, `production`. The last two require Supabase. |
+| backend | `TRUST_PROXY` | Reverse-proxy hops in front of the server (default 1), so rate limits see the real client IP. |
 | backend | `ALLOWED_ORIGIN` | Comma-separated allowed web origins (required with Supabase). |
 | backend | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Database and realtime broadcast. Server only, never in the frontend. |
 | frontend | `VITE_API_URL` | Backend URL, baked in at build time. |

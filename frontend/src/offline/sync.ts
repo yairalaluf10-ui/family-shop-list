@@ -4,7 +4,7 @@ import { loadCache, saveCache, clearCache, type KV, type Persisted } from "./cac
 import { foldView, remapItemId, uuid, type Op, type OpBody } from "./ops";
 import type { Remote } from "./remote";
 
-export type NoticeKind = "itemGone" | "duplicateName" | "rejected";
+export type NoticeKind = "itemGone" | "duplicateName" | "full" | "rejected";
 
 export interface SyncState {
   /** What the user sees: last server state + pending changes. null until first load (or no cache while offline). */
@@ -161,7 +161,7 @@ export class GroupSync {
         if (gone) {
           if (op.type !== "delete") this.o.onNotice?.("itemGone");
           if (op.type === "add") this.p.outbox = this.p.outbox.filter((o) => !("itemId" in o && o.itemId === op.itemId));
-        } else this.o.onNotice?.(e.code === "duplicate_name" ? "duplicateName" : "rejected");
+        } else this.o.onNotice?.(e.code === "duplicate_name" ? "duplicateName" : e.code === "item_limit" || e.code === "category_limit" ? "full" : "rejected");
       }
       this.save();
       this.emit();

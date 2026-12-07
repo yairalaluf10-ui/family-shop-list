@@ -4,7 +4,7 @@
 
 - **The link is the only secret.** Anyone who has it can read and change the list. Hand it out only to people you trust. There is no way to remove one member short of deleting the group.
 - **Group deletion is weakly protected.** The creator is identified by display name, and that name is visible as "added by" on items, so a member who types it can delete the group. This follows the product spec (no accounts) and is accepted for this version. A random creator key stored on the creator's device would close it.
-- **No rate limiting and no cap on group size.** Anyone can create groups or add items without limit. Bodies are limited to 32 KB and quantities to 1,000,000.
+- **Rate limits and size caps are basic.** Deployed environments limit each client IP to 120 requests per minute and 10 new groups per hour, and delete-group attempts to 5 per 10 minutes per group. A group holds at most 500 live items and 50 custom categories. Counters live in the server's memory (single instance; they reset on deploy), and the item cap is soft: two simultaneous adds at the limit can exceed it by an item. Bodies are limited to 32 KB and quantities to 1,000,000. Many people behind one IP share the per-IP limit.
 - **No frontend security headers or CSP** are set by the static host.
 - Test tooling (`vitest`) has known advisories in development dependencies only; the production dependency audit is clean.
 

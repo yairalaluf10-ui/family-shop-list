@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { ApiError } from "./api";
+import { errorMessage } from "./errors";
 import { he } from "./strings";
 
 describe("Hebrew singular and plural", () => {
@@ -19,5 +21,11 @@ describe("Hebrew singular and plural", () => {
     expect(he.forgetBody(0)).not.toContain("יאבד");
     expect(he.forgetBody(1)).toContain("שינוי אחד שעדיין לא סונכרן יאבד");
     expect(he.forgetBody(4)).toContain("4 שינויים שעדיין לא סונכרנו יאבדו");
+  });
+  it("limit errors have their own Hebrew messages", () => {
+    expect(errorMessage(new ApiError(429, "rate_limited"))).toBe("יותר מדי בקשות, נסו שוב בעוד רגע");
+    expect(errorMessage(new ApiError(409, "item_limit"))).toContain("500 פריטים");
+    expect(errorMessage(new ApiError(409, "category_limit"))).toContain("50 קטגוריות");
+    expect(he.droppedFull).toContain("מלאה");
   });
 });

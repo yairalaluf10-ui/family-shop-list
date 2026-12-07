@@ -23,7 +23,15 @@ if (url && key) {
 const allowedOrigins = (process.env.ALLOWED_ORIGIN ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 // Fail closed: a deployed environment must name its frontend origin(s); only local dev may allow any origin.
 if (url && key && allowedOrigins.length === 0) throw new Error("ALLOWED_ORIGIN is required when Supabase is configured");
-const app = buildApp(createService(repo, broadcaster), { allowedOrigins, logger: true });
+// Rate limits are on in the deployed environments (they sit behind the Railway proxy); off for local development.
+// TRUST_PROXY = number of proxy hops in front of the server (default 1), so the limiter sees the real client IP.
+const deployed = process.env.APP_ENV === "production" || process.env.APP_ENV === "development";
+const trustProxy = Number(process.env.TRUST_PROXY ?? 1);
+const app = buildApp(createService(repo, broadcaster), {
+  allowedOrigins,
+  logger: true,
+  ...(deployed ? { rateLimit: {}, trustProxy } : {}),
+});
 
 const port = Number(process.env.PORT ?? 3000);
 await app.listen({ port, host: "0.0.0.0" });

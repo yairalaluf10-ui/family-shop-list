@@ -107,6 +107,43 @@ describe.skipIf(!hasBackend)("offline sync against the real backend", () => {
     expect(names(b)).toEqual(["Milk2*"]);
   });
 
+  it("an add refused because the group is full is dropped with a 'full' notice, and does not block the queue", async () => {
+    const { buildApp } = await import("../../../backend/src/app.js");
+    const { createService } = await import("../../../backend/src/service.js");
+    const { MemoryRepo } = await import("../../../backend/src/store/memory.js");
+    app = buildApp(createService(new MemoryRepo(), { publish: async () => {} }, Date.now, { items: 1, categories: 1 }));
+    token = JSON.parse((await app.inject({ method: "POST", url: "/groups", payload: { name: "G", displayName: "Dana" } })).body).token;
+    const a = client("Dana");
+    await a.s.sync();
+    online.v = false;
+    a.s.enqueue({ type: "add", itemId: crypto.randomUUID(), name: "Milk", quantity: null, displayName: "Dana" });
+    a.s.enqueue({ type: "add", itemId: crypto.randomUUID(), name: "Bread", quantity: null, displayName: "Dana" });
+    online.v = true;
+    await a.s.sync();
+    expect(a.notices).toEqual(["full"]);
+    expect(a.s.getState().pending).toBe(0);
+    expect(names(a)).toEqual(["Milk"]);
+  });
+
+  it("a 429 from the server keeps the change queued and retries later", async () => {
+    const a = client("Dana");
+    await a.s.sync();
+    const real = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+      init?.method === "POST" ? new Response(JSON.stringify({ error: "rate_limited" }), { status: 429 }) : real(url, init),
+    );
+    a.s.enqueue({ type: "add", itemId: crypto.randomUUID(), name: "Milk", quantity: null, displayName: "Dana" });
+    await a.s.sync();
+    expect(a.s.getState().pending).toBe(1);
+    expect(names(a)).toEqual(["Milk"]); // still shown
+    vi.stubGlobal("fetch", real);
+    await a.s.sync();
+    expect(a.s.getState().pending).toBe(0);
+    const b = client("Ron");
+    await b.s.sync();
+    expect(names(b)).toEqual(["Milk"]);
+  });
+
   it("offline-created item can be edited and purchased offline before it ever reached the server", async () => {
     const a = client("Dana");
     await a.s.sync();

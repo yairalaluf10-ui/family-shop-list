@@ -1,4 +1,6 @@
 // All user-facing text lives here (Hebrew). To add a language, turn this into a dictionary keyed by locale.
+import { GROUP_LIMITS } from "./domain/limits";
+
 export const he = {
   appName: "רשימת קניות משותפת",
   tagline: "רשימה אחת לכל המשפחה, בלי הרשמה",
@@ -71,6 +73,7 @@ export const he = {
   offlineBanner: (n: number) => (n > 0 ? `אין חיבור. ${n === 1 ? "שינוי אחד ימתין" : `${n} שינויים ימתינו`} לסנכרון` : "אין חיבור. מוצגת הרשימה האחרונה שנשמרה"),
   syncingBanner: (n: number) => (n === 1 ? "מסנכרן שינוי אחד…" : `מסנכרן ${n} שינויים…`),
   droppedDuplicate: "שינוי לא סונכרן: כבר יש פריט בשם הזה",
+  droppedFull: "שינוי לא נקלט: הרשימה מלאה",
   droppedRejected: "שינוי אחד לא התקבל בשרת",
   itemGone: "הפריט נמחק על ידי מישהו אחר",
   groupGone: "הקבוצה נמחקה או שהקישור אינו תקף",
@@ -94,5 +97,8 @@ export const he = {
     invalid_quantity: "כמות חייבת להיות מספר חיובי",
     quantity_too_large: "הכמות גדולה מדי",
     only_creator_can_delete: "רק יוצר הקבוצה יכול למחוק אותה",
+    rate_limited: "יותר מדי בקשות, נסו שוב בעוד רגע",
+    item_limit: `הרשימה מלאה, אפשר עד ${GROUP_LIMITS.items} פריטים. מחקו פריטים כדי להוסיף`,
+    category_limit: `אפשר עד ${GROUP_LIMITS.categories} קטגוריות מותאמות`,
   } as Record<string, string>,
 };

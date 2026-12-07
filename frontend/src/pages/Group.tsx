@@ -6,6 +6,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import ItemSheet from "../components/ItemSheet";
 import { useToast } from "../components/Toast";
 import { decideAdd } from "../domain/duplicates";
+import { GROUP_LIMITS } from "../domain/limits";
 import { normalizeName } from "../domain/normalize";
 import { errorMessage } from "../errors";
 import { clearCache } from "../offline/cache";
@@ -42,7 +43,7 @@ export default function Group() {
         token,
         kv: localStorage,
         remote: apiRemote(token, name),
-        onNotice: (k: NoticeKind) => toastRef.current.show(k === "itemGone" ? he.itemGone : k === "duplicateName" ? he.droppedDuplicate : he.droppedRejected, "warn"),
+        onNotice: (k: NoticeKind) => toastRef.current.show(k === "itemGone" ? he.itemGone : k === "duplicateName" ? he.droppedDuplicate : k === "full" ? he.droppedFull : he.droppedRejected, "warn"),
       }),
     [token, name],
   );
@@ -141,6 +142,8 @@ export default function Group() {
         setSheet(null);
         setDialog({ kind: "restore", itemId: d.itemId });
         return;
+      } else if (d.action === "create" && snap.items.length >= GROUP_LIMITS.items) {
+        throw new Error(he.errors.item_limit!); // shown in the sheet; nothing is queued
       } else {
         sync.enqueue({ type: "add", itemId: uuid(), name: v.name, quantity: v.quantity, ...(v.category ? { category: v.category } : {}), displayName: name });
         if (d.action === "update_quantity") toast.show(he.quantityUpdated(String(d.quantity)), "info");
@@ -155,6 +158,7 @@ export default function Group() {
     const custom = snap?.categories.custom.find((c) => normalizeName(c) === key);
     if (custom) return custom; // already exists in this group: reuse
     if (snap?.categories.predefined.some((c) => normalizeName(c.he) === key || normalizeName(c.en) === key)) throw new Error(he.categoryExists);
+    if (snap && snap.categories.custom.length >= GROUP_LIMITS.categories) throw new Error(he.errors.category_limit!);
     sync.enqueue({ type: "addCategory", name: n.trim() });
     return n.trim();
   }
