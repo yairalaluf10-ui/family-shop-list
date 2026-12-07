@@ -209,6 +209,27 @@ test.describe("items", () => {
     await expect(page.locator(".item-name", { hasText: /^חלב$/ })).toBeVisible();
   });
 
+  test("a quick sync neither blinks the new item out and back nor flashes the sync banner", async ({ page }) => {
+    await createGroup(page, uniq("הבהוב"), "דנה");
+    await addItem(page, "חלב");
+    await page.evaluate(() => {
+      const w = window as unknown as { __log: { seen: boolean; vanished: boolean; banner: boolean } };
+      w.__log = { seen: false, vanished: false, banner: false };
+      const check = () => {
+        const has = [...document.querySelectorAll(".item-name")].some((e) => e.textContent === "לחם");
+        if (has) w.__log.seen = true;
+        else if (w.__log.seen) w.__log.vanished = true;
+        if (document.querySelector(".sync-banner")) w.__log.banner = true;
+      };
+      new MutationObserver(check).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
+    await addItem(page, "לחם");
+    await expect(page.locator(".item-name", { hasText: /^לחם$/ })).toBeVisible();
+    await page.waitForTimeout(1500); // let the sync and the refetch finish
+    const log = await page.evaluate(() => (window as unknown as { __log: object }).__log);
+    expect(log).toEqual({ seen: true, vanished: false, banner: false });
+  });
+
   test("quantity must be a number", async ({ page }) => {
     await createGroup(page, uniq("כמות"), "דנה");
     await page.getByRole("button", { name: "הוספת פריט" }).click();

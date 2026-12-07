@@ -19,6 +19,8 @@ import { forgetGroup, getDisplayName, saveGroup, setDisplayName } from "../stora
 import { he } from "../strings";
 import type { Item, Snapshot } from "../types";
 
+const SLOW_SYNC_MS = 1500;
+
 type Dialog = { kind: "deleteGroup" } | { kind: "clearPurchased" } | { kind: "clearAll" } | { kind: "forget" } | { kind: "restore"; itemId: string } | null;
 
 export default function Group() {
@@ -46,6 +48,14 @@ export default function Group() {
   );
   const st = useSyncExternalStore(sync.subscribe, sync.getState);
   const snap = st.view;
+  // A quick sync is not worth a banner (it would push the list down and back up): show it only if it drags on.
+  const syncing = st.online && st.pending > 0;
+  const [slowSync, setSlowSync] = useState(false);
+  useEffect(() => {
+    if (!syncing) return setSlowSync(false);
+    const t = window.setTimeout(() => setSlowSync(true), SLOW_SYNC_MS);
+    return () => window.clearTimeout(t);
+  }, [syncing]);
   const load = st.gone ? "gone" : !snap && st.failed ? "error" : snap ? "ok" : "loading";
 
   useEffect(() => {
@@ -204,7 +214,7 @@ export default function Group() {
         </div>
       </header>
 
-      {(!st.online || st.pending > 0) && (
+      {(!st.online || (syncing && slowSync)) && (
         <div className={`sync-banner${st.online ? " is-syncing" : ""}`} role="status">
           {st.online ? he.syncingBanner(st.pending) : he.offlineBanner(st.pending)}
         </div>

@@ -90,6 +90,23 @@ describe.skipIf(!hasBackend)("offline sync against the real backend", () => {
     expect(names(b)).toEqual(["Milk2"]);
   });
 
+  it("an item added online never blinks out of the view while it syncs", async () => {
+    const a = client("Dana");
+    await a.s.sync();
+    const seen: string[][] = [];
+    a.s.subscribe(() => seen.push(names(a)));
+    a.s.enqueue({ type: "add", itemId: crypto.randomUUID(), name: "Milk", quantity: 2, displayName: "Dana" });
+    a.s.enqueue({ type: "purchase", itemId: a.view().items[0]!.id });
+    await a.s.sync();
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.every((v) => v.length === 1)).toBe(true); // present in every state the UI rendered
+    expect(seen.at(-1)).toEqual(["Milk2*"]);
+    expect(a.s.getState().pending).toBe(0);
+    const b = client("Ron");
+    await b.s.sync();
+    expect(names(b)).toEqual(["Milk2*"]);
+  });
+
   it("offline-created item can be edited and purchased offline before it ever reached the server", async () => {
     const a = client("Dana");
     await a.s.sync();

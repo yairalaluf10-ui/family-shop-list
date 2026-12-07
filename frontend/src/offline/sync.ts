@@ -29,6 +29,8 @@ export class GroupSync {
   private failed = false;
   private running: Promise<void> | null = null;
   private again = false;
+  /** Changes the server already accepted but whose result is not in `p.server` yet. They stay in the view until the next pull so items do not blink out and back in. Memory only. */
+  private settled: Op[] = [];
   private listeners = new Set<() => void>();
   private state: SyncState;
 
@@ -47,7 +49,7 @@ export class GroupSync {
 
   private compute(): SyncState {
     return {
-      view: this.p.server ? foldView(this.p.server, this.p.outbox) : null,
+      view: this.p.server ? foldView(this.p.server, [...this.settled, ...this.p.outbox]) : null,
       pending: this.p.outbox.length,
       online: this.online,
       gone: this.gone,
@@ -98,6 +100,7 @@ export class GroupSync {
   private async pull() {
     try {
       this.p.server = await this.o.remote.getGroup();
+      this.settled = [];
       this.online = true;
       this.failed = false;
       this.save();
@@ -114,6 +117,7 @@ export class GroupSync {
   private markGone() {
     this.gone = true;
     this.p = { v: 1, server: null, outbox: [] };
+    this.settled = [];
     clearCache(this.o.kv, this.o.token);
   }
 
@@ -123,16 +127,20 @@ export class GroupSync {
       try {
         const r = await this.o.remote.send(op);
         this.p.outbox.shift();
+        let settle = true;
         if (op.type === "add" && r) {
           if (r.result === "gone") {
+            settle = false;
             this.p.outbox = this.p.outbox.filter((o) => !("itemId" in o && o.itemId === op.itemId));
             this.o.onNotice?.("itemGone");
           } else if (r.result !== "created") {
+            settle = false;
             // resolved onto an existing item: later pending changes now refer to that item
             const to = "item" in r ? r.item.id : r.itemId;
             this.p.outbox = remapItemId(this.p.outbox, op.itemId, to);
           }
         }
+        if (settle) this.settled.push(op);
         this.online = true;
       } catch (e) {
         if (!(e instanceof ApiError)) throw e;
