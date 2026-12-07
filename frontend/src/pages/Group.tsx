@@ -19,7 +19,7 @@ import { forgetGroup, getDisplayName, saveGroup, setDisplayName } from "../stora
 import { he } from "../strings";
 import type { Item, Snapshot } from "../types";
 
-const SLOW_SYNC_MS = 1500;
+const SLOW_SYNC_MS = 4000;
 
 type Dialog = { kind: "deleteGroup" } | { kind: "clearPurchased" } | { kind: "clearAll" } | { kind: "forget" } | { kind: "restore"; itemId: string } | null;
 

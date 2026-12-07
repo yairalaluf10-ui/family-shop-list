@@ -20,7 +20,7 @@ Applied in `backend/src/domain/merge.ts` and `service.ts`:
 - **View** = last server snapshot + pending changes folded on top (`foldView`). The UI always shows this view, so offline edits appear immediately.
 - **Outbox**: every user change (`add`, `edit`, `purchase`, `restore`, `delete`, `addCategory`) is queued in localStorage (`shoplist.cache.<token>`) together with the last snapshot. A new item gets a client UUID and timestamp.
 - **Replay**: when online, the outbox is sent in order. Because adds carry their id and timestamp, a replay that already reached the server (for example after a lost response) is idempotent.
-- **No blinking**: a change the server accepted stays in the view (in memory only, not in the outbox) until the next pull has loaded the new server state, so an item never disappears and returns between the two. The "syncing" banner shows only if syncing takes longer than 1.5 s; the "offline" banner is immediate.
+- **No blinking**: a change the server accepted stays in the view (in memory only, not in the outbox) until the next pull has loaded the new server state, so an item never disappears and returns between the two. The "syncing" banner shows only if syncing takes longer than 4 s; the "offline" banner is immediate.
 - **Outcomes per change**:
   - network error, 5xx or 429: the change stays queued and is retried later;
   - success: removed from the queue, then the snapshot is refetched;
