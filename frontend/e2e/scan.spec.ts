@@ -30,7 +30,7 @@ test.describe("scan a photographed list", () => {
   test("tells the user where the photo goes before anything is sent, and says so when scanning is not available", async ({ page }) => {
     await createGroup(page, uniq("סריקה"), "דנה");
     const sheet = await openScan(page);
-    await expect(sheet.getByText(/Anthropic/)).toBeVisible();
+    await expect(sheet.getByText(/OpenAI/)).toBeVisible();
     await expect(sheet.getByText(/לא נשמרת אצלנו/)).toBeVisible();
     // this e2e backend has no scan key: the real endpoint answers 503
     await sheet.locator('input[type="file"]').setInputFiles(photo);

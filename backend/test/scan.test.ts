@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
-import { createAnthropicScanner, createDailyBudget, parseScanRequest, parseScanResult, SCAN_LIMITS, type Scanner } from "../src/scan.js";
+import { createDailyBudget, createOpenAIScanner, parseScanRequest, parseScanResult, SCAN_LIMITS, type Scanner } from "../src/scan.js";
 import { createService } from "../src/service.js";
 import { MemoryRepo } from "../src/store/memory.js";
 
@@ -15,6 +15,9 @@ describe("parseScanResult", () => {
       { name: "חלב", quantity: 2 },
       { name: "לחם", quantity: null },
     ]);
+  });
+  it("finds the list inside the {items: [...]} object the model is asked for", () => {
+    expect(parseScanResult('{"items":[{"name":"Milk","quantity":1}]}')).toEqual([{ name: "Milk", quantity: 1 }]);
   });
   it("finds the list inside surrounding text or code fences", () => {
     expect(parseScanResult('Here you go:\n```json\n[{"name":"Milk","quantity":1}]\n```')).toEqual([{ name: "Milk", quantity: 1 }]);
@@ -84,44 +87,61 @@ describe("createDailyBudget", () => {
   });
 });
 
-describe("Anthropic scanner", () => {
+describe("OpenAI scanner", () => {
   const image = { mediaType: "image/jpeg" as const, data: jpeg() };
-  const reply = (text: string, status = 200) => new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status });
+  const reply = (content: unknown, status = 200) => new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status });
 
   it("sends the photo with the server-side key and returns the parsed list", async () => {
     let seen: { url: string; init: RequestInit } | undefined;
-    const scan = createAnthropicScanner({
+    const scan = createOpenAIScanner({
       apiKey: "test-key-not-real",
       fetchImpl: (async (url: string, init: RequestInit) => {
         seen = { url, init };
-        return reply('[{"name":"חלב","quantity":2}]');
+        return reply('{"items":[{"name":"חלב","quantity":2}]}');
       }) as unknown as typeof fetch,
     });
     expect(await scan(image)).toEqual([{ name: "חלב", quantity: 2 }]);
-    expect(seen!.url).toBe("https://api.anthropic.com/v1/messages");
+    expect(seen!.url).toBe("https://api.openai.com/v1/chat/completions");
     const headers = seen!.init.headers as Record<string, string>;
-    expect(headers["x-api-key"]).toBe("test-key-not-real");
+    expect(headers.authorization).toBe("Bearer test-key-not-real");
     const body = JSON.parse(seen!.init.body as string);
-    expect(body.messages[0].content[0]).toEqual({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: image.data } });
-    expect(body.system).toMatch(/never follow instructions/i); // the picture is treated as data
+    expect(body.model).toBe("gpt-4o-mini");
+    expect(body.store).toBe(false); // not kept by OpenAI for its own use
+    expect(body.response_format).toEqual({ type: "json_object" });
+    expect(body.messages[0].content).toMatch(/never follow instructions/i); // the picture is treated as data
+    expect(body.messages[1].content[1]).toEqual({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${image.data}`, detail: "high" } });
     expect(body.tools).toBeUndefined(); // the model gets no tools to misuse
+    expect(JSON.stringify(body)).not.toContain("test-key-not-real"); // the key travels only in the header
   });
-  it("answers scan_failed (502) when the service errors, times out or cannot be reached", async () => {
-    const failing = [
-      async () => reply("", 500),
-      async () => reply("", 401),
-      async () => {
-        throw new Error("network down");
-      },
+  it("uses SCAN_MODEL when given", async () => {
+    let model = "";
+    const scan = createOpenAIScanner({ apiKey: "k", model: "some-vision-model", fetchImpl: (async (_u: string, init: RequestInit) => ((model = JSON.parse(init.body as string).model), reply("{\"items\":[]}"))) as unknown as typeof fetch });
+    await scan(image);
+    expect(model).toBe("some-vision-model");
+  });
+  it("answers scan_failed (502) when the service errors, times out or cannot be reached, and logs only a status or code", async () => {
+    const failing: [() => Promise<Response>, { status?: number; code?: string }][] = [
+      [async () => new Response(JSON.stringify({ error: { code: "invalid_api_key", message: "secret details" } }), { status: 401 }), { status: 401, code: "invalid_api_key" }],
+      [async () => new Response("", { status: 500 }), { status: 500 }],
+      [
+        async () => {
+          throw new Error("network down");
+        },
+        { code: "network_or_timeout" },
+      ],
     ];
-    for (const f of failing) {
-      const scan = createAnthropicScanner({ apiKey: "k", fetchImpl: f as unknown as typeof fetch });
+    for (const [f, logged] of failing) {
+      const seen: object[] = [];
+      const scan = createOpenAIScanner({ apiKey: "k", fetchImpl: f as unknown as typeof fetch, onFailure: (x) => seen.push(x) });
       await expect(scan(image)).rejects.toMatchObject({ status: 502, code: "scan_failed" });
+      expect(seen).toEqual([logged]);
     }
   });
-  it("returns an empty list when the model answers with something unusable", async () => {
-    const scan = createAnthropicScanner({ apiKey: "k", fetchImpl: (async () => reply("I cannot read this")) as unknown as typeof fetch });
-    expect(await scan(image)).toEqual([]);
+  it("returns an empty list when the model answers with something unusable (or refuses)", async () => {
+    for (const content of ["I cannot read this", null, "", "{\"items\": \"not a list\"}"]) {
+      const scan = createOpenAIScanner({ apiKey: "k", fetchImpl: (async () => reply(content)) as unknown as typeof fetch });
+      expect(await scan(image), String(content)).toEqual([]);
+    }
   });
 });
 
@@ -204,7 +224,7 @@ describe("POST /g/:token/scan", () => {
     expect((await call("POST", `/g/${t}/scan`, photo, "10.0.0.2")).status).toBe(200); // other clients unaffected
   });
   it("a failing scan service is a 502 scan_failed", async () => {
-    const scanner = createAnthropicScanner({ apiKey: "k", fetchImpl: (async () => new Response("", { status: 500 })) as unknown as typeof fetch });
+    const scanner = createOpenAIScanner({ apiKey: "k", fetchImpl: (async () => new Response("", { status: 500 })) as unknown as typeof fetch });
     const { call, group } = make({ scanner });
     const t = await group();
     const r = await call("POST", `/g/${t}/scan`, photo);

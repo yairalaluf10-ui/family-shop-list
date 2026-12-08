@@ -45,8 +45,8 @@ Environment variables:
 |---|---|---|
 | backend | `APP_ENV` | `local` (default), `development`, `production`. The last two require Supabase. |
 | backend | `TRUST_PROXY` | Reverse-proxy hops in front of the server (default 2 on Railway), so rate limits see the real client IP. |
-| backend | `ANTHROPIC_API_KEY` | Optional. Enables "scan a photographed list" (a server-side secret; without it the scan endpoint answers 503 and the rest of the app is unaffected). |
-| backend | `SCAN_MODEL` | Optional. Model used for scanning (default `claude-haiku-5-5`). |
+| backend | `OPENAI_API_KEY` | Optional. Enables "scan a photographed list" (a server-side secret; without it the scan endpoint answers 503 and the rest of the app is unaffected). |
+| backend | `SCAN_MODEL` | Optional. Vision model used for scanning (default `gpt-4o-mini`). |
 | backend | `SCAN_DAILY_LIMIT` | Optional. Scans allowed per day across all users (default 200), a cost circuit breaker. |
 | backend | `ALLOWED_ORIGIN` | Comma-separated allowed web origins (required with Supabase). |
 | backend | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Database and realtime broadcast. Server only, never in the frontend. |
