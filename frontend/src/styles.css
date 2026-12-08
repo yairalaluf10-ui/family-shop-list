@@ -205,3 +205,12 @@ input:focus, select:focus { border-color: var(--primary); outline: 2px solid var
   background: #fff3cd; color: #664d03; border-bottom: 1px solid rgba(102, 77, 3, 0.15);
 }
 .sync-banner.is-syncing { background: #e8f5e9; color: #1b5e20; border-bottom-color: rgba(27, 94, 32, 0.15); }
+
+/* ---------- photo scan sheet ---------- */
+.scan-privacy { color: var(--muted); font-size: 15px; margin: 8px 0 16px; }
+.scan-status { margin: 24px 0; text-align: center; font-weight: 500; }
+.scan-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.scan-row { display: grid; grid-template-columns: auto 1fr 72px; gap: 8px; align-items: center; }
+.scan-row input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--primary); }
+.scan-row input:not([type="checkbox"]) { min-height: 44px; padding: 6px 10px; font-size: 16px; border: 1px solid var(--outline); border-radius: 10px; background: var(--surface); color: var(--text); min-width: 0; }
+.scan-note { grid-column: 2 / -1; color: var(--warn); font-size: 13px; margin-top: -4px; }

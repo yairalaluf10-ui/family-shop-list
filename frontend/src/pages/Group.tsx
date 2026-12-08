@@ -4,6 +4,7 @@ import { api, ApiError } from "../api";
 import { categoryIcon } from "../categoryIcons";
 import ConfirmDialog from "../components/ConfirmDialog";
 import ItemSheet from "../components/ItemSheet";
+import ScanSheet from "../components/ScanSheet";
 import { useToast } from "../components/Toast";
 import { decideAdd } from "../domain/duplicates";
 import { GROUP_LIMITS } from "../domain/limits";
@@ -16,6 +17,7 @@ import { apiRemote } from "../offline/remote";
 import { GroupSync, type NoticeKind } from "../offline/sync";
 import { groupActive, publicOrigin, purchasedItems } from "../logic";
 import { nativeShare } from "../native";
+import { planAdds, shrinkImage, type ReviewRow } from "../scan";
 import { forgetGroup, getDisplayName, saveGroup, setDisplayName } from "../storage";
 import { he } from "../strings";
 import type { Item, Snapshot } from "../types";
@@ -35,6 +37,7 @@ export default function Group() {
   const [dialog, setDialog] = useState<Dialog>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showPurchased, setShowPurchased] = useState(true);
+  const [scanOpen, setScanOpen] = useState(false);
 
   // Offline-first engine: the UI reads `st.view` (server state + pending changes) and queues changes through `sync`.
   const sync = useMemo(
@@ -153,6 +156,20 @@ export default function Group() {
     setSheet(null);
   }
 
+  async function runScan(file: File) {
+    const image = await shrinkImage(file);
+    return (await api.scan(token, image)).items;
+  }
+
+  function confirmScan(rows: ReviewRow[]) {
+    if (!snap) return;
+    const plan = planAdds(rows, snap.items);
+    // same path as adding by hand: queued offline-safe, duplicates and quantities resolved by the server rules
+    for (const a of plan.add) sync.enqueue({ type: "add", itemId: uuid(), name: a.name, quantity: a.quantity, displayName: name });
+    setScanOpen(false);
+    toast.show(he.scan.result(plan.created, plan.updated, plan.skipped), plan.skipped ? "warn" : "info");
+  }
+
   async function createCategory(n: string): Promise<string> {
     const key = normalizeName(n);
     const custom = snap?.categories.custom.find((c) => normalizeName(c) === key);
@@ -209,6 +226,7 @@ export default function Group() {
               <ul className="menu" role="menu">
                 <li role="none"><button role="menuitem" onClick={share}>{he.share}</button></li>
                 <li role="none"><button role="menuitem" onClick={copyLink}>{he.copyLink}</button></li>
+                <li role="none"><button role="menuitem" onClick={() => { setMenuOpen(false); setScanOpen(true); }}>{he.scan.menu}<small className="menu-hint">{he.scan.menuHint}</small></button></li>
                 <li role="none"><button role="menuitem" onClick={() => { setMenuOpen(false); setDialog({ kind: "forget" }); }}>{he.forget}<small className="menu-hint">{he.forgetHint}</small></button></li>
                 {snap.items.length > 0 && <li role="none"><button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setDialog({ kind: "clearAll" }); }}>{he.clearAll}<small className="menu-hint">{he.clearAllHint}</small></button></li>}
                 {snap.isCreator && <li role="none"><button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setDialog({ kind: "deleteGroup" }); }}>{he.deleteGroup}<small className="menu-hint">{he.deleteGroupHint}</small></button></li>}
@@ -274,6 +292,8 @@ export default function Group() {
           onClose={() => setSheet(null)}
         />
       )}
+
+      {scanOpen && <ScanSheet items={snap.items} scan={runScan} onConfirm={confirmScan} onClose={() => setScanOpen(false)} />}
 
       {dialog?.kind === "deleteGroup" && (
         <ConfirmDialog

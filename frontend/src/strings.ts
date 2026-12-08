@@ -84,6 +84,29 @@ export const he = {
   retry: "נסה שוב",
   invalidQuantity: "כמות חייבת להיות מספר חיובי",
   categoryExists: "הקטגוריה כבר קיימת",
+  scan: {
+    menu: "סריקת רשימה מתמונה",
+    menuHint: "התמונה נשלחת לשירות זיהוי חיצוני",
+    title: "סריקת רשימה מתמונה",
+    privacy: "התמונה נשלחת לשירות זיהוי חיצוני (Anthropic) כדי לקרוא ממנה את הפריטים. היא לא נשמרת אצלנו, ופרטי המיקום והמכשיר שלה מוסרים לפני השליחה. הפריטים יתווספו רק אחרי שתאשרו אותם.",
+    choose: "צילום או בחירת תמונה",
+    reading: "קורא את הרשימה…",
+    again: "סריקה חוזרת",
+    none: "לא זוהו פריטים בתמונה. נסו תמונה חדה וקרובה יותר.",
+    reviewHint: "סמנו מה להוסיף, ותקנו שמות וכמויות לפי הצורך.",
+    include: (name: string) => `הוסף את ${name || "הפריט"}`,
+    nameLabel: "שם הפריט",
+    quantityLabel: "כמות",
+    status: { update_quantity: "הכמות תתעדכן", exists: "כבר ברשימה", purchased: "כבר נרכש", empty: "חסר שם", invalid_quantity: "כמות לא תקינה" } as Record<string, string>,
+    addButton: (n: number) => (n === 1 ? "הוסף פריט אחד" : `הוסף ${n} פריטים`),
+    result: (created: number, updated: number, skipped: number) => {
+      const parts: string[] = [];
+      if (created) parts.push(created === 1 ? "נוסף פריט אחד" : `נוספו ${created} פריטים`);
+      if (updated) parts.push(updated === 1 ? "כמות אחת עודכנה" : `${updated} כמויות עודכנו`);
+      if (skipped) parts.push(skipped === 1 ? "פריט אחד דולג" : `${skipped} פריטים דולגו`);
+      return parts.join(", ") || "לא נוסף דבר";
+    },
+  },
   items: (n: number) => (n === 1 ? "פריט אחד" : `${n} פריטים`),
   errors: {
     group_name_required: "חובה להזין שם לקבוצה",
@@ -101,5 +124,12 @@ export const he = {
     rate_limited_long: "בוצעו יותר מדי ניסיונות, נסו שוב מאוחר יותר",
     item_limit: `הרשימה מלאה, אפשר עד ${GROUP_LIMITS.items} פריטים. מחקו פריטים כדי להוסיף`,
     category_limit: `אפשר עד ${GROUP_LIMITS.categories} קטגוריות מותאמות`,
+    scan_unavailable: "סריקת תמונות אינה זמינה כרגע",
+    scan_failed: "הסריקה נכשלה. נסו שוב בעוד רגע",
+    scan_budget: "הסריקה הגיעה למכסה היומית. נסו שוב מחר",
+    image_too_large: "התמונה גדולה מדי",
+    invalid_image: "אי אפשר לקרוא את התמונה. נסו תמונה אחרת",
+    invalid_image_type: "אי אפשר לקרוא את התמונה. נסו תמונה אחרת",
+    image_required: "לא נבחרה תמונה",
   } as Record<string, string>,
 };

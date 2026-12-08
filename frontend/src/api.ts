@@ -1,3 +1,4 @@
+import type { ScanSuggestion } from "./scan";
 import type { AddResult, Item, Snapshot } from "./types";
 
 const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://localhost:3000";
@@ -40,5 +41,7 @@ export const api = {
   purchase: (token: string, id: string, ts?: number) => request<Item>("POST", `${g(token)}/items/${id}/purchase`, ts ? { ts } : {}),
   restore: (token: string, id: string, ts?: number) => request<Item>("POST", `${g(token)}/items/${id}/restore`, ts ? { ts } : {}),
   deleteItem: (token: string, id: string) => request<void>("DELETE", `${g(token)}/items/${id}`),
+  /** Sends one (already shrunk) photo; returns suggestions only, nothing is added to the group. */
+  scan: (token: string, image: { mediaType: string; data: string }) => request<{ items: ScanSuggestion[] }>("POST", `${g(token)}/scan`, { mediaType: image.mediaType, image: image.data }),
   clearPurchased: (token: string) => request<{ deleted: number }>("POST", `${g(token)}/purchased/clear`, {}),
 };

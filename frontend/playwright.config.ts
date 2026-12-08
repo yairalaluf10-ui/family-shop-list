@@ -16,7 +16,7 @@ export default defineConfig({
     {
       command: "npm --prefix ../backend run build && node ../backend/dist/server.js",
       url: `${API}/health`,
-      env: { PORT: "3100", APP_ENV: "local", SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "" },
+      env: { PORT: "3100", APP_ENV: "local", SUPABASE_URL: "", SUPABASE_SERVICE_ROLE_KEY: "", ANTHROPIC_API_KEY: "" }, // no key: e2e must never reach the real scan service
       reuseExistingServer: false,
       timeout: 120_000,
     },

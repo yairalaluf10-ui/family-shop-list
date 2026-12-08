@@ -89,6 +89,11 @@ export function createService(repo: Repo, broadcaster: Broadcaster, now: () => n
       return { id: g.id, name: g.name, token: g.token };
     },
 
+    /** Throws 404 for an unknown or deleted group token (used by endpoints that do not otherwise touch the group). */
+    async requireGroup(token: string) {
+      await group(token);
+    },
+
     /** Everything a client needs. `isCreator` lets the UI show "delete group" without exposing members. */
     async snapshot(token: string, displayName?: string) {
       const g = await group(token);

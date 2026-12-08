@@ -1,4 +1,5 @@
 import { buildApp } from "./app.js";
+import { createAnthropicScanner } from "./scan.js";
 import { createService } from "./service.js";
 import { MemoryRepo } from "./store/memory.js";
 import { SupabaseBroadcaster, SupabaseRepo } from "./store/supabase.js";
@@ -27,7 +28,12 @@ if (url && key && allowedOrigins.length === 0) throw new Error("ALLOWED_ORIGIN i
 // TRUST_PROXY = number of proxy hops in front of the server (default 2 on Railway: edge + internal proxy, measured on Dev), so the limiter sees the real client IP.
 const deployed = process.env.APP_ENV === "production" || process.env.APP_ENV === "development";
 const trustProxy = Number(process.env.TRUST_PROXY ?? 2);
+// Photo scanning needs an Anthropic API key (server-side secret); without one the endpoint answers 503.
+const anthropicKey = process.env.ANTHROPIC_API_KEY;
+const scanner = anthropicKey ? createAnthropicScanner({ apiKey: anthropicKey, ...(process.env.SCAN_MODEL ? { model: process.env.SCAN_MODEL } : {}) }) : undefined;
 const app = buildApp(createService(repo, broadcaster), {
+  ...(scanner ? { scanner } : {}),
+  ...(process.env.SCAN_DAILY_LIMIT ? { scanDailyLimit: Number(process.env.SCAN_DAILY_LIMIT) } : {}),
   allowedOrigins,
   logger: true,
   ...(deployed ? { rateLimit: {}, trustProxy } : {}),

@@ -1,6 +1,7 @@
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import Fastify from "fastify";
+import { createDailyBudget, parseScanRequest, SCAN_LIMITS, type Scanner } from "./scan.js";
 import type { Service } from "./service.js";
 import { HttpError } from "./types.js";
 
@@ -20,8 +21,14 @@ export interface RateLimits {
   createGroup: number;
   /** delete-group attempts, per group token per 10 minutes (slows guessing the creator name from any number of IPs) */
   deleteGroup: number;
+  /** photo scans, per client IP per hour (each one costs a paid model call) */
+  scan: number;
 }
-export const DEFAULT_RATE_LIMITS: RateLimits = { general: 120, createGroup: 10, deleteGroup: 5 };
+export const DEFAULT_RATE_LIMITS: RateLimits = { general: 120, createGroup: 10, deleteGroup: 5, scan: 10 };
+
+/** Blocks that last far longer than a minute get their own error code, so the client can say so. */
+const isLongBlock = (req: { method: string; routeOptions: { url?: string } }) =>
+  req.method === "POST" && (req.routeOptions.url === "/groups" || req.routeOptions.url === "/g/:token/scan");
 
 export function buildApp(
   service: Service,
@@ -33,6 +40,10 @@ export function buildApp(
     rateLimit?: Partial<RateLimits>;
     /** Number of reverse proxies in front of the server, so `req.ip` is the real client and not the proxy. */
     trustProxy?: number;
+    /** Reads items off a photo. Without it the scan endpoint answers 503 scan_unavailable. */
+    scanner?: Scanner;
+    /** Scans allowed per day across everyone (cost circuit breaker). Default 200. */
+    scanDailyLimit?: number;
   } = {},
 ) {
   const limits = opts.rateLimit ? { ...DEFAULT_RATE_LIMITS, ...opts.rateLimit } : null;
@@ -59,7 +70,7 @@ export function buildApp(
       global: true,
       max: limits.general,
       timeWindow: 60_000,
-      errorResponseBuilder: (req) => ({ statusCode: 429, error: req.method === "POST" && req.routeOptions.url === "/groups" ? "rate_limited_long" : "rate_limited" }),
+      errorResponseBuilder: (req) => ({ statusCode: 429, error: isLongBlock(req) ? "rate_limited_long" : "rate_limited" }),
     });
 
   // Fastify's default 404 handler logs the raw URL (including the group token); answer without logging it.
@@ -69,7 +80,7 @@ export function buildApp(
     if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code });
     // Malformed JSON, oversized body, wrong content type, etc. are client errors, not server errors.
     const status = (err as { statusCode?: number }).statusCode;
-    if (status === 429) return reply.status(429).send({ error: _req.method === "POST" && _req.routeOptions.url === "/groups" ? "rate_limited_long" : "rate_limited" });
+    if (status === 429) return reply.status(429).send({ error: isLongBlock(_req) ? "rate_limited_long" : "rate_limited" });
     if (status && status >= 400 && status < 500) return reply.status(status).send({ error: status === 413 ? "payload_too_large" : "bad_request" });
     app.log.error(err);
     return reply.status(500).send({ error: "internal_error" });
@@ -99,6 +110,19 @@ export function buildApp(
       const b = (req.body ?? {}) as Body;
       return reply.status(201).send(await service.createGroup(b.name, b.displayName));
     });
+
+    const scanBudget = createDailyBudget(opts.scanDailyLimit ?? 200);
+    app.post<{ Params: { token: string } }>(
+      "/g/:token/scan",
+      { bodyLimit: SCAN_LIMITS.bodyBytes, config: { rateLimit: limits ? { max: limits.scan, timeWindow: 3_600_000 } : false } },
+      async (req, reply) => {
+        await service.requireGroup(req.params.token);
+        if (!opts.scanner) return reply.status(503).send({ error: "scan_unavailable" });
+        const image = parseScanRequest(req.body);
+        if (!scanBudget.take()) return reply.status(429).send({ error: "scan_budget" });
+        return { items: await opts.scanner(image) };
+      },
+    );
 
     type TokenParams = { Params: { token: string } };
     type ItemParams = { Params: { token: string; id: string } };
