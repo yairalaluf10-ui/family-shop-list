@@ -24,6 +24,7 @@ describe("Hebrew singular and plural", () => {
   });
   it("limit errors have their own Hebrew messages", () => {
     expect(errorMessage(new ApiError(429, "rate_limited"))).toBe("יותר מדי בקשות, נסו שוב בעוד רגע");
+    expect(errorMessage(new ApiError(429, "rate_limited_long"))).toBe("בוצעו יותר מדי ניסיונות, נסו שוב מאוחר יותר");
     expect(errorMessage(new ApiError(409, "item_limit"))).toContain("500 פריטים");
     expect(errorMessage(new ApiError(409, "category_limit"))).toContain("50 קטגוריות");
     expect(he.droppedFull).toContain("מלאה");

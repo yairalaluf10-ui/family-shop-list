@@ -59,7 +59,7 @@ export function buildApp(
       global: true,
       max: limits.general,
       timeWindow: 60_000,
-      errorResponseBuilder: () => ({ statusCode: 429, error: "rate_limited" }),
+      errorResponseBuilder: (req) => ({ statusCode: 429, error: req.method === "POST" && req.routeOptions.url === "/groups" ? "rate_limited_long" : "rate_limited" }),
     });
 
   // Fastify's default 404 handler logs the raw URL (including the group token); answer without logging it.
@@ -69,7 +69,7 @@ export function buildApp(
     if (err instanceof HttpError) return reply.status(err.status).send({ error: err.code });
     // Malformed JSON, oversized body, wrong content type, etc. are client errors, not server errors.
     const status = (err as { statusCode?: number }).statusCode;
-    if (status === 429) return reply.status(429).send({ error: "rate_limited" });
+    if (status === 429) return reply.status(429).send({ error: _req.method === "POST" && _req.routeOptions.url === "/groups" ? "rate_limited_long" : "rate_limited" });
     if (status && status >= 400 && status < 500) return reply.status(status).send({ error: status === 413 ? "payload_too_large" : "bad_request" });
     app.log.error(err);
     return reply.status(500).send({ error: "internal_error" });
@@ -110,7 +110,7 @@ export function buildApp(
       "/g/:token",
       async (req, reply) => {
       const wait = deleteAttemptAllowed(req.params.token);
-      if (wait !== null) return reply.status(429).header("retry-after", String(wait)).send({ error: "rate_limited" });
+      if (wait !== null) return reply.status(429).header("retry-after", String(wait)).send({ error: "rate_limited_long" });
       await service.deleteGroup(req.params.token, ((req.body ?? {}) as Body).displayName);
       return reply.status(204).send();
     },

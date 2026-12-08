@@ -98,6 +98,7 @@ export const he = {
     quantity_too_large: "הכמות גדולה מדי",
     only_creator_can_delete: "רק יוצר הקבוצה יכול למחוק אותה",
     rate_limited: "יותר מדי בקשות, נסו שוב בעוד רגע",
+    rate_limited_long: "בוצעו יותר מדי ניסיונות, נסו שוב מאוחר יותר",
     item_limit: `הרשימה מלאה, אפשר עד ${GROUP_LIMITS.items} פריטים. מחקו פריטים כדי להוסיף`,
     category_limit: `אפשר עד ${GROUP_LIMITS.categories} קטגוריות מותאמות`,
   } as Record<string, string>,

@@ -42,7 +42,9 @@ describe("rate limiting", () => {
     const create = (ip?: string) => hit(app, "POST", "/groups", { ...(ip ? { ip } : {}), payload: { name: "G", displayName: "Dana" } });
     expect((await create()).statusCode).toBe(201);
     expect((await create()).statusCode).toBe(201);
-    expect((await create()).statusCode).toBe(429);
+    const blocked = await create();
+    expect(blocked.statusCode).toBe(429);
+    expect(JSON.parse(blocked.body)).toEqual({ error: "rate_limited_long" }); // the hour-long block has its own code
     expect((await create("10.0.0.2")).statusCode).toBe(201);
   });
 
@@ -54,7 +56,9 @@ describe("rate limiting", () => {
     const del = (t: string, ip: string, who: string) => hit(app, "DELETE", `/g/${t}`, { ip, payload: { displayName: who } });
     expect((await del(a, "10.0.0.1", "guess1")).statusCode).toBe(403);
     expect((await del(a, "10.0.0.2", "guess2")).statusCode).toBe(403);
-    expect((await del(a, "10.0.0.3", "Dana")).statusCode).toBe(429); // even the right name is held back for a while
+    const held = await del(a, "10.0.0.3", "Dana");
+    expect(held.statusCode).toBe(429); // even the right name is held back for a while
+    expect(JSON.parse(held.body)).toEqual({ error: "rate_limited_long" });
     expect((await del(b, "10.0.0.1", "Dana")).statusCode).toBe(204); // other groups are independent
   });
 });
