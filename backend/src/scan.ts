@@ -48,6 +48,39 @@ export function parseScanRequest(body: unknown): { mediaType: ScanMediaType; dat
   return { mediaType, data: b.image };
 }
 
+const FINALS: Record<string, string> = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" };
+/** Letters only (Hebrew final forms folded into the normal ones), so spacing, digits, dashes and case never count as a difference. */
+const letters = (t: string) =>
+  [...t.toLowerCase()]
+    .map((c) => FINALS[c] ?? c)
+    .filter((c) => /[א-ת]|[a-z]/.test(c))
+    .join("");
+
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length]!;
+}
+
+/** More than this share of the letters differing between what the model says it saw and the name it gave counts as a swap. */
+export const READ_MISMATCH = 0.3;
+
+/**
+ * The model is asked to write the letters it sees ("read") before giving the product name. A different product that merely
+ * sounds right (eggs -> yogurt, dog food -> minced chicken) then shows up as a name far from the letters, and is flagged.
+ * It catches the doubts hidden inside the model's own answer, not misreadings it makes consistently.
+ */
+export function readingDiffers(read: string, name: string): boolean {
+  const a = letters(read);
+  const b = letters(name);
+  if (!a || !b) return false; // nothing to compare (the model left it out): no opinion
+  return editDistance(a, b) / Math.max(a.length, b.length) > READ_MISMATCH;
+}
+
 /**
  * Turns the model's answer into clean suggestions. Anything that is not a plain `[{name, quantity}]` list is dropped:
  * the answer is untrusted text (the photo may contain instructions aimed at the model), so only names and numbers survive.
@@ -66,28 +99,31 @@ export function parseScanResult(text: string): ScanItem[] {
   const byName = new Map<string, ScanItem>();
   for (const r of raw) {
     if (!r || typeof r !== "object") continue;
-    const { name, quantity, unclear } = r as { name?: unknown; quantity?: unknown; unclear?: unknown };
+    const { name, quantity, unclear, read } = r as { name?: unknown; quantity?: unknown; unclear?: unknown; read?: unknown };
     if (typeof name !== "string") continue;
     const clean = cleanName(name);
     if (!clean || clean.length > SCAN_LIMITS.itemNameLength) continue;
     const parsed = parseQuantity(quantity);
     const q = parsed === undefined || (parsed !== null && parsed > SCAN_LIMITS.quantity) ? null : parsed;
     const key = normalizeName(clean);
+    const doubtful = unclear === true || (typeof read === "string" && readingDiffers(read, clean));
     const seen = byName.get(key);
     if (seen) {
       seen.quantity = maxQuantity(seen.quantity, q); // same item twice on the list: keep the larger, never sum
-      if (unclear === true) seen.unclear = true; // doubtful once is doubtful
-    } else if (byName.size < SCAN_LIMITS.items) byName.set(key, { name: clean, quantity: q, ...(unclear === true ? { unclear: true as const } : {}) });
+      if (doubtful) seen.unclear = true; // doubtful once is doubtful
+    } else if (byName.size < SCAN_LIMITS.items) byName.set(key, { name: clean, quantity: q, ...(doubtful ? { unclear: true as const } : {}) });
   }
   return [...byName.values()];
 }
 
 const SYSTEM =
   "You transcribe photographed shopping lists (usually handwritten, usually Hebrew, sometimes English or mixed). " +
-  "Reply with JSON only, in exactly this shape: {\"items\": [{\"name\": string, \"quantity\": number or null, \"unclear\": boolean}]}. " +
-  "Copy each line exactly as it is written, letter by letter. Do NOT guess: never replace a word with a different product, never complete a word " +
-  "to something that sounds like a typical grocery item, and never use what a shopping list usually contains to fill gaps. " +
-  "If a line is hard to read or you are not sure of a word, still give your best literal reading of the letters you can see and set \"unclear\" to true. " +
+  "Reply with JSON only, in exactly this shape, keys in this order: " +
+  "{\"items\": [{\"read\": string, \"name\": string, \"quantity\": number or null, \"unclear\": boolean}]}. " +
+  "For every line first fill \"read\" with the letters you actually see, copied one by one as if you did not know what a shopping list usually contains. " +
+  "Then fill \"name\" with the same words, changing only an obvious spelling slip. \"name\" must never be a different product than \"read\". " +
+  "Do NOT guess: never replace a word with another product, never complete a word to something that sounds like a typical grocery item. " +
+  "If a line is hard to read or you are not sure of a word, still write your best literal reading of the letters you can see and set \"unclear\" to true. " +
   "Set \"unclear\" to false only when you are confident every word is read correctly. " +
   "One entry per line (product), in the language written. Use a quantity only when a number is written next to the product, otherwise null. " +
   "Ignore crossed-out entries, headings, prices and anything that is not a product to buy. " +
@@ -109,6 +145,9 @@ export interface OpenAIScannerOptions {
 
 export const DEFAULT_SCAN_MODEL = "gpt-4o-mini";
 
+/** Reasoning models (o-series, gpt-5) reject any temperature other than the default; the others get 0. */
+export const acceptsTemperature = (model: string) => !/^(o\d|gpt-5)/i.test(model);
+
 /** Scanner backed by the OpenAI Chat Completions API (plain fetch: no extra dependency). The key never leaves the server. */
 export function createOpenAIScanner(o: OpenAIScannerOptions): Scanner {
   const doFetch = o.fetchImpl ?? fetch;
@@ -126,6 +165,7 @@ export function createOpenAIScanner(o: OpenAIScannerOptions): Scanner {
         body: JSON.stringify({
           model: o.model ?? DEFAULT_SCAN_MODEL,
           max_completion_tokens: 2048,
+          ...(acceptsTemperature(o.model ?? DEFAULT_SCAN_MODEL) ? { temperature: 0 } : {}), // same photo, same reading
           store: false, // ask OpenAI not to keep the request for its own use
           response_format: { type: "json_object" },
           messages: [

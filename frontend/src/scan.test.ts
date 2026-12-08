@@ -92,6 +92,7 @@ describe("planAdds", () => {
 describe("fitSize", () => {
   it("scales the longer side down to the limit and never up", () => {
     expect(fitSize(4000, 3000, 1600)).toEqual({ width: 1600, height: 1200 });
+    expect(fitSize(4000, 3000, 2048)).toEqual({ width: 2048, height: 1536 });
     expect(fitSize(3000, 4000, 1600)).toEqual({ width: 1200, height: 1600 });
     expect(fitSize(800, 600, 1600)).toEqual({ width: 800, height: 600 });
     expect(fitSize(1, 5000, 1600)).toEqual({ width: 1, height: 1600 });

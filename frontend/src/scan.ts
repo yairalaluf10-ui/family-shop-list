@@ -97,7 +97,7 @@ export function fitSize(width: number, height: number, max: number): { width: nu
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-const MAX_SIDE = 1600;
+const MAX_SIDE = 2048; // handwriting needs the detail; the loop below still shrinks it until the server accepts it
 const MAX_BYTES = 600_000; // the server accepts 700 KB
 
 const toBase64 = (blob: Blob) =>

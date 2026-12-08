@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
-import { createDailyBudget, createOpenAIScanner, parseScanRequest, parseScanResult, SCAN_LIMITS, type Scanner } from "../src/scan.js";
+import { acceptsTemperature, createDailyBudget, createOpenAIScanner, parseScanRequest, parseScanResult, readingDiffers, SCAN_LIMITS, type Scanner } from "../src/scan.js";
 import { createService } from "../src/service.js";
 import { MemoryRepo } from "../src/store/memory.js";
 
@@ -67,6 +67,47 @@ describe("parseScanResult", () => {
   });
 });
 
+describe("readingDiffers: a name far from the letters the model says it saw is a swap", () => {
+  it("flags a different product that merely sounds right", () => {
+    expect(readingDiffers("אוכל לכלב", "עוף טחון")).toBe(true);
+    expect(readingDiffers("ביצים", "יוגורט")).toBe(true);
+    expect(readingDiffers("milk", "bread")).toBe(true);
+  });
+  it("lets through spelling fixes, spacing, digits, final letters and case", () => {
+    expect(readingDiffers("אגבניות", "עגבניות")).toBe(false); // one letter in seven
+    expect(readingDiffers("חלב 2", "חלב")).toBe(false); // the quantity is not part of the name
+    expect(readingDiffers("נייר  טואלט", "נייר טואלט")).toBe(false);
+    expect(readingDiffers("שמן אבוקדו", "שמן אבוקדו")).toBe(false);
+    expect(readingDiffers("Milk", "milk")).toBe(false);
+    expect(readingDiffers("לחמ", "לחם")).toBe(false); // final mem written as a normal mem
+  });
+  it("has no opinion when either side has no letters (the model left the field out)", () => {
+    expect(readingDiffers("", "חלב")).toBe(false);
+    expect(readingDiffers("123", "חלב")).toBe(false);
+    expect(readingDiffers("חלב", "")).toBe(false);
+  });
+});
+
+describe("parseScanResult with the model's own reading", () => {
+  it("marks a line unclear when its name does not match what the model says it read, even if the model felt sure", () => {
+    const out = parseScanResult(
+      JSON.stringify({
+        items: [
+          { read: "חלב 2", name: "חלב", quantity: 2, unclear: false },
+          { read: "אוכל לכלב", name: "עוף טחון", quantity: null, unclear: false },
+          { name: "לחם", quantity: null }, // no reading given: no opinion
+        ],
+      }),
+    );
+    expect(out).toEqual([
+      { name: "חלב", quantity: 2 },
+      { name: "עוף טחון", quantity: null, unclear: true },
+      { name: "לחם", quantity: null },
+    ]);
+    expect(JSON.stringify(out)).not.toContain("read"); // the raw reading is not passed on
+  });
+});
+
 describe("parseScanRequest", () => {
   it("accepts jpeg, png and webp whose bytes match the declared type", () => {
     expect(parseScanRequest({ mediaType: "image/jpeg", image: jpeg() }).mediaType).toBe("image/jpeg");
@@ -128,9 +169,15 @@ describe("OpenAI scanner", () => {
     expect(body.messages[0].content).toMatch(/never follow instructions/i); // the picture is treated as data
     expect(body.messages[0].content).toMatch(/do not guess/i); // transcribe, never substitute a plausible product
     expect(body.messages[0].content).toMatch(/"unclear"/); // doubtful lines are flagged for the review screen
+    expect(body.messages[0].content).toMatch(/"read"/); // the letters seen come before the name, so a swap shows up
+    expect(body.temperature).toBe(0); // the same photo gives the same reading
     expect(body.messages[1].content[1]).toEqual({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${image.data}`, detail: "high" } });
     expect(body.tools).toBeUndefined(); // the model gets no tools to misuse
     expect(JSON.stringify(body)).not.toContain("test-key-not-real"); // the key travels only in the header
+  });
+  it("sends temperature 0 only to models that accept it", () => {
+    for (const m of ["gpt-4o", "gpt-4o-mini", "gpt-4.1"]) expect(acceptsTemperature(m), m).toBe(true);
+    for (const m of ["o3", "o4-mini", "gpt-5", "gpt-5-mini"]) expect(acceptsTemperature(m), m).toBe(false);
   });
   it("uses SCAN_MODEL when given", async () => {
     let model = "";
