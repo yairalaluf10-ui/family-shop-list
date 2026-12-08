@@ -214,3 +214,4 @@ input:focus, select:focus { border-color: var(--primary); outline: 2px solid var
 .scan-row input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--primary); }
 .scan-row input:not([type="checkbox"]) { min-height: 44px; padding: 6px 10px; font-size: 16px; border: 1px solid var(--outline); border-radius: 10px; background: var(--surface); color: var(--text); min-width: 0; }
 .scan-note { grid-column: 2 / -1; color: var(--warn); font-size: 13px; margin-top: -4px; }
+.scan-row--unclear { background: var(--warn-tint); border-radius: 12px; padding: 6px; margin-inline: -6px; }

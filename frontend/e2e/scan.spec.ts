@@ -80,6 +80,41 @@ test.describe("scan a photographed list", () => {
     await expect(page.locator("section", { has: page.getByRole("heading", { name: /פירות וירקות/ }) }).locator(".item-name", { hasText: "עגבניות שרי" })).toBeVisible();
   });
 
+  test("lines the reader was unsure of are highlighted, start unticked, and are added only after the user decides", async ({ page }) => {
+    await createGroup(page, uniq("סריקה"), "דנה");
+    await mockScan(page, {
+      body: {
+        items: [
+          { name: "לחם", quantity: null },
+          { name: "יוגורט", quantity: null, unclear: true },
+          { name: "עוף", quantity: null, unclear: true },
+        ],
+      },
+    });
+    const sheet = await openScan(page);
+    await sheet.locator('input[type="file"]').setInputFiles(photo);
+    const row = (name: string) => sheet.locator(".scan-row", { has: page.locator(`input[value="${name}"]`) });
+
+    await expect(sheet.getByText(/שורות בצהוב נקראו בלי ביטחון/)).toBeVisible();
+    await expect(row("לחם").getByRole("checkbox")).toBeChecked();
+    for (const n of ["יוגורט", "עוף"]) {
+      await expect(row(n)).toHaveClass(/scan-row--unclear/);
+      await expect(row(n).getByRole("checkbox")).not.toBeChecked();
+      await expect(row(n).getByText("לא ברור, בדקו שורה זו")).toBeVisible();
+    }
+    await expect(sheet.getByRole("button", { name: "הוסף פריט אחד" })).toBeVisible(); // only the sure line
+
+    await row("יוגורט").getByRole("checkbox").check(); // the user checked it against the list: accepted as read
+    await expect(row("יוגורט")).not.toHaveClass(/scan-row--unclear/);
+    await row("עוף").locator(".scan-name").fill("אוכל לכלב"); // the user fixed the word
+    await expect(row("אוכל לכלב")).not.toHaveClass(/scan-row--unclear/);
+    await row("אוכל לכלב").getByRole("checkbox").check();
+    await expect(sheet.getByRole("button", { name: "הוסף 3 פריטים" })).toBeVisible();
+    await sheet.getByRole("button", { name: "הוסף 3 פריטים" }).click();
+    await expect(page.locator(".item-name", { hasText: "אוכל לכלב" })).toBeVisible();
+    await expect(page.locator(".item-name", { hasText: "עוף" })).toHaveCount(0); // the wrong guess never got in
+  });
+
   test("a bigger quantity on the photo updates the existing item (never sums)", async ({ page }) => {
     await createGroup(page, uniq("סריקה"), "דנה");
     await addItem(page, "חלב", { quantity: "2" });

@@ -86,11 +86,11 @@ export default function ScanSheet({ items, scan, onConfirm, onClose }: Props) {
             <ul className="scan-list">
               {rows.map((r) => {
                 const status = rowStatus(items, r);
-                const note = he.scan.status[status];
+                const note = r.unclear ? he.scan.unclear : he.scan.status[status];
                 return (
-                  <li key={r.key} className="scan-row">
-                    <input type="checkbox" checked={r.checked} aria-label={he.scan.include(r.name)} onChange={(e) => edit(r.key, { checked: e.target.checked })} />
-                    <input className="scan-name" aria-label={he.scan.nameLabel} value={r.name} maxLength={100} autoComplete="off" onChange={(e) => edit(r.key, { name: e.target.value })} />
+                  <li key={r.key} className={r.unclear ? "scan-row scan-row--unclear" : "scan-row"}>
+                    <input type="checkbox" checked={r.checked} aria-label={he.scan.include(r.name)} onChange={(e) => edit(r.key, { checked: e.target.checked, ...(e.target.checked ? { unclear: false } : {}) })} />
+                    <input className="scan-name" aria-label={he.scan.nameLabel} value={r.name} maxLength={100} autoComplete="off" onChange={(e) => edit(r.key, { name: e.target.value, unclear: false })} />
                     <input className="scan-qty" aria-label={he.scan.quantityLabel} value={r.quantity} inputMode="decimal" autoComplete="off" onChange={(e) => edit(r.key, { quantity: e.target.value })} />
                     {note && <small className="scan-note">{note}</small>}
                   </li>

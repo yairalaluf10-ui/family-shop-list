@@ -19,6 +19,23 @@ describe("parseScanResult", () => {
   it("finds the list inside the {items: [...]} object the model is asked for", () => {
     expect(parseScanResult('{"items":[{"name":"Milk","quantity":1}]}')).toEqual([{ name: "Milk", quantity: 1 }]);
   });
+  it("keeps the model's doubt: only a real true marks a line unclear, and doubt survives merging", () => {
+    const out = parseScanResult(
+      JSON.stringify([
+        { name: "חלב", quantity: 1, unclear: false },
+        { name: "יוגורט", quantity: null, unclear: true },
+        { name: "עוף", quantity: null, unclear: "true" },
+        { name: "ביצים", quantity: 6 },
+        { name: "ביצים", quantity: 12, unclear: true },
+      ]),
+    );
+    expect(out).toEqual([
+      { name: "חלב", quantity: 1 },
+      { name: "יוגורט", quantity: null, unclear: true },
+      { name: "עוף", quantity: null },
+      { name: "ביצים", quantity: 12, unclear: true },
+    ]);
+  });
   it("finds the list inside surrounding text or code fences", () => {
     expect(parseScanResult('Here you go:\n```json\n[{"name":"Milk","quantity":1}]\n```')).toEqual([{ name: "Milk", quantity: 1 }]);
   });
@@ -109,6 +126,8 @@ describe("OpenAI scanner", () => {
     expect(body.store).toBe(false); // not kept by OpenAI for its own use
     expect(body.response_format).toEqual({ type: "json_object" });
     expect(body.messages[0].content).toMatch(/never follow instructions/i); // the picture is treated as data
+    expect(body.messages[0].content).toMatch(/do not guess/i); // transcribe, never substitute a plausible product
+    expect(body.messages[0].content).toMatch(/"unclear"/); // doubtful lines are flagged for the review screen
     expect(body.messages[1].content[1]).toEqual({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${image.data}`, detail: "high" } });
     expect(body.tools).toBeUndefined(); // the model gets no tools to misuse
     expect(JSON.stringify(body)).not.toContain("test-key-not-real"); // the key travels only in the header

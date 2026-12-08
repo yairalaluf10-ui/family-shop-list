@@ -8,6 +8,8 @@ import type { Item } from "./types";
 export interface ScanSuggestion {
   name: string;
   quantity: number | null;
+  /** The reader was not sure about this line: it starts unticked and highlighted until the user checks it. */
+  unclear?: boolean;
 }
 
 /** An editable line of the review screen (`quantity` stays text, like the item form). */
@@ -16,6 +18,8 @@ export interface ReviewRow {
   name: string;
   quantity: string;
   checked: boolean;
+  /** Still doubtful: cleared when the user edits the name or ticks the row (their decision). */
+  unclear: boolean;
 }
 
 export type RowStatus = "new" | "update_quantity" | "exists" | "purchased" | "empty" | "invalid_quantity";
@@ -32,12 +36,13 @@ export function rowStatus(items: Item[], row: Pick<ReviewRow, "name" | "quantity
   return d.action === "create" ? "new" : d.action === "update_quantity" ? "update_quantity" : d.action === "warn_exists" ? "exists" : "purchased";
 }
 
-/** Rows start ticked only when they would add something. */
+/** Rows start ticked only when they would add something and the reader was sure of them. */
 export function initialRows(suggestions: ScanSuggestion[], items: Item[]): ReviewRow[] {
   return suggestions.map((s, key) => {
     const row = { key, name: s.name, quantity: s.quantity === null ? "" : String(s.quantity) };
     const status = rowStatus(items, row);
-    return { ...row, checked: status === "new" || status === "update_quantity" };
+    const unclear = s.unclear === true;
+    return { ...row, unclear, checked: !unclear && (status === "new" || status === "update_quantity") };
   });
 }
 

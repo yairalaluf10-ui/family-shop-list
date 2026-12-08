@@ -5,7 +5,7 @@ import { fitSize, initialRows, planAdds, rowStatus, type ReviewRow } from "./sca
 import type { Item } from "./types";
 
 const item = (o: Partial<Item> & { name: string }): Item => ({ id: o.name, quantity: null, category: "other", purchased: false, ...o });
-const row = (key: number, name: string, quantity = "", checked = true): ReviewRow => ({ key, name, quantity, checked });
+const row = (key: number, name: string, quantity = "", checked = true, unclear = false): ReviewRow => ({ key, name, quantity, checked, unclear });
 
 describe("rowStatus", () => {
   const items = [item({ name: "חלב", quantity: 2 }), item({ name: "לחם", purchased: true })];
@@ -36,6 +36,26 @@ describe("initialRows", () => {
     );
     expect(rows.map((r) => r.checked)).toEqual([true, false, true, false]);
     expect(rows[2]).toMatchObject({ name: "חלב", quantity: "6" });
+  });
+});
+
+describe("initialRows with doubtful lines", () => {
+  it("leaves a line the reader was unsure of unticked, even though it would be new", () => {
+    const rows = initialRows(
+      [
+        { name: "ביצים", quantity: null },
+        { name: "יוגורט", quantity: null, unclear: true },
+      ],
+      [],
+    );
+    expect(rows.map((r) => [r.checked, r.unclear])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+  });
+  it("a doubtful line that is never ticked is not added", () => {
+    const rows = initialRows([{ name: "יוגורט", quantity: null, unclear: true }], []);
+    expect(planAdds(rows, []).add).toEqual([]);
   });
 });
 
