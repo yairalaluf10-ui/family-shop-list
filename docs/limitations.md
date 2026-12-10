@@ -31,5 +31,5 @@
 
 ## Environments
 
-- Production still runs the initial scaffold. The current app is deployed to Development only; promotion to `main` and the production Supabase migration are pending.
-- The Development backend still has `NODE_ENV=production` set as a Railway variable. The app mode is chosen by `APP_ENV`; the variable is left over from setup and should be reviewed before Production.
+- Production runs the same version as Development (branch `main` equals `dev`), on its own Supabase project and its own Railway variables.
+- `NODE_ENV=production` is set on both backends as a Railway variable. The backend does not read it: the app mode is chosen by `APP_ENV` (`development` or `production`), so the value is harmless.

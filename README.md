@@ -9,6 +9,8 @@ A shopping list shared by a family or any group. No accounts: a secret link join
 | `supabase/migrations/` | Postgres schema. |
 | `docs/` | Architecture, data model, sync, limitations, mobile builds. |
 
+**Live app:** https://frontend-production-32266fdc.up.railway.app
+
 ## Features
 
 - Create a group, share its link, join with a display name.
