@@ -48,6 +48,7 @@ Environment variables:
 | backend | `APP_ENV` | `local` (default), `development`, `production`. The last two require Supabase. |
 | backend | `TRUST_PROXY` | Reverse-proxy hops in front of the server (default 2 on Railway), so rate limits see the real client IP. |
 | backend | `OPENAI_API_KEY` | Optional. Enables "scan a photographed list" (a server-side secret; without it the scan endpoint answers 503 and the rest of the app is unaffected). |
+| backend | `CLASSIFY_MODEL`, `CLASSIFY_DAILY_LIMIT` | Optional. The AI that files item names the keyword dictionary does not know (uses `OPENAI_API_KEY`; model default `gpt-4o-mini`, calls per day across everyone default 200; past the limit items simply stay in "Other"). |
 | backend | `SCAN_MODEL` | Optional. Vision model used for scanning (default `gpt-4o-mini`; a stronger model such as `gpt-4o` reads handwriting better and costs more per scan). |
 | backend | `SCAN_DAILY_LIMIT` | Optional. Scans allowed per day across all users (default 200), a cost circuit breaker. |
 | backend | `ALLOWED_ORIGIN` | Comma-separated allowed web origins (required with Supabase). |
@@ -74,7 +75,8 @@ Run it: `cd backend && npm run eval:classify`.
 
 | Classifier | Correct | Wrong |
 |---|---|---|
-| Keyword dictionary (current) | **93 of 200 (46.5%)** | 107: 103 fell back to "Other", 4 landed in a wrong category |
+| Keyword dictionary only | 93 of 200 (46.5%) | 107: 103 fell back to "Other", 4 landed in a wrong category |
+| Dictionary, then the AI for names it leaves as "Other" (what the app does when `OPENAI_API_KEY` is set) | **192 of 200 (96.0%)** | 8, all in a wrong category (4 are dictionary mistakes the AI never sees, 4 are AI mistakes) |
 
 How to read this:
 - The set is deliberately hard. About half of it is everyday products the dictionary does not list (for example tahini, ketchup, broccoli, wet wipes), so the number is a measure of dictionary coverage, not of typical use. The dictionary was not tuned to this set.
@@ -82,7 +84,9 @@ How to read this:
 - Some misses are plain gaps, such as plural forms (the dictionary has "תפוז" but not "תפוזים").
 - The four wrong-category cases are ambiguous words: "מלח למדיח" (dishwasher salt) matches "מלח" (salt), and "תה קר" (iced tea) matches "תה" (tea).
 - `test/classification-set.test.ts` fails if the score drops below 93, so later changes cannot silently make it worse.
-- Planned next: use the AI for items the dictionary does not recognize, and measure it on this same set.
+- The AI step (`backend/src/aiClassify.ts`) runs only when the dictionary answers "Other" and the user did not pick a category. It can only choose one of the 11 existing categories; any failure, timeout or daily-limit stop keeps "Other" and the item is still added. It made 114 calls on this set, never turned a correct dictionary answer into a wrong one, and cannot fix the dictionary's own wrong answers (for example "מלח למדיח" is read as salt).
+- Measured with `gpt-4o-mini` on 2026-12-10. Reproduce with `cd backend && OPENAI_API_KEY=... npm run eval:classify -- --ai` (about 114 calls, a few cents).
+- Names the AI files are sent to OpenAI: see [docs/limitations.md](docs/limitations.md).
 
 ## Deploy
 

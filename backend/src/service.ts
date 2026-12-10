@@ -1,4 +1,5 @@
-import { PREDEFINED_CATEGORIES } from "./domain/categories.js";
+import type { AiClassifier } from "./aiClassify.js";
+import { OTHER, PREDEFINED_CATEGORIES } from "./domain/categories.js";
 import { classify } from "./domain/classify.js";
 import { decideAdd } from "./domain/duplicates.js";
 import { GROUP_LIMITS, type GroupLimits } from "./domain/limits.js";
@@ -45,7 +46,14 @@ export type AddResult =
   /** An offline create was replayed for an item that has since been deleted: deletion wins, nothing is added. */
   | { result: "gone"; itemId: string };
 
-export function createService(repo: Repo, broadcaster: Broadcaster, now: () => number = Date.now, limits: GroupLimits = GROUP_LIMITS) {
+export function createService(repo: Repo, broadcaster: Broadcaster, now: () => number = Date.now, limits: GroupLimits = GROUP_LIMITS, aiClassify?: AiClassifier) {
+  /** Keyword dictionary first; only a name it does not know ("other") goes to the AI. The AI can only add a better category: any failure keeps "other". */
+  async function autoCategory(name: string): Promise<string> {
+    const c = classify(name);
+    if (c !== OTHER || !aiClassify) return c;
+    return (await aiClassify(name).catch(() => null)) ?? OTHER;
+  }
+
   const notify = (g: Group, kind: string, itemId?: string) => broadcaster.publish(g.token, { kind, itemId });
 
   async function group(token: string): Promise<Group> {
@@ -154,7 +162,7 @@ export function createService(repo: Repo, broadcaster: Broadcaster, now: () => n
           return { result: "quantity_updated", item: publicItem(saved) };
         }
         if (existing.length >= limits.items) throw new HttpError(409, "item_limit"); // merges and warnings above are still allowed when full
-        const category = body.category === undefined || body.category === null || body.category === "" ? classify(name) : await validCategory(g, String(body.category));
+        const category = body.category === undefined || body.category === null || body.category === "" ? await autoCategory(name) : await validCategory(g, String(body.category));
         const t = stamp(body.ts);
         try {
           const saved = await repo.createItem({

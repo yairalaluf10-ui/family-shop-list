@@ -1,4 +1,5 @@
 import { buildApp } from "./app.js";
+import { createOpenAIClassifier } from "./aiClassify.js";
 import { createOpenAIScanner } from "./scan.js";
 import { createService } from "./service.js";
 import { MemoryRepo } from "./store/memory.js";
@@ -37,7 +38,16 @@ const scanner = openaiKey
       onFailure: (f) => console.error(JSON.stringify({ msg: "scan_failed", ...f })), // status/code only
     })
   : undefined;
-const app = buildApp(createService(repo, broadcaster), {
+// Names the keyword dictionary does not know are filed by the AI (same key; off without it). CLASSIFY_MODEL / CLASSIFY_DAILY_LIMIT tune it.
+const aiClassify = openaiKey
+  ? createOpenAIClassifier({
+      apiKey: openaiKey,
+      ...(process.env.CLASSIFY_MODEL ? { model: process.env.CLASSIFY_MODEL } : {}),
+      ...(process.env.CLASSIFY_DAILY_LIMIT ? { dailyLimit: Number(process.env.CLASSIFY_DAILY_LIMIT) } : {}),
+      onFailure: (f) => console.error(JSON.stringify({ msg: "classify_failed", ...f })), // status/code only
+    })
+  : undefined;
+const app = buildApp(createService(repo, broadcaster, Date.now, undefined, aiClassify), {
   ...(scanner ? { scanner } : {}),
   ...(process.env.SCAN_DAILY_LIMIT ? { scanDailyLimit: Number(process.env.SCAN_DAILY_LIMIT) } : {}),
   allowedOrigins,
