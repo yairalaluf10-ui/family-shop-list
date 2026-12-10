@@ -66,6 +66,24 @@ cd frontend && npm run test:e2e # Playwright: builds backend and frontend, start
 
 Run one test: `npx vitest run -t "delete wins"` or `npx playwright test -g "duplicate handling"`.
 
+## Category classification accuracy
+
+The automatic category comes from a keyword dictionary (`backend/src/domain/categories.ts`). It is measured on a set of 200 Hebrew grocery items with an expected category each (`backend/test/classification-set.json`; the expected categories are a human judgment, not generated from the code).
+
+Run it: `cd backend && npm run eval:classify`.
+
+| Classifier | Correct | Wrong |
+|---|---|---|
+| Keyword dictionary (current) | **93 of 200 (46.5%)** | 107: 103 fell back to "Other", 4 landed in a wrong category |
+
+How to read this:
+- The set is deliberately hard. About half of it is everyday products the dictionary does not list (for example tahini, ketchup, broccoli, wet wipes), so the number is a measure of dictionary coverage, not of typical use. The dictionary was not tuned to this set.
+- Almost all misses are "Other", which is the safe fallback described in the spec: the item is added and the user can change the category.
+- Some misses are plain gaps, such as plural forms (the dictionary has "תפוז" but not "תפוזים").
+- The four wrong-category cases are ambiguous words: "מלח למדיח" (dishwasher salt) matches "מלח" (salt), and "תה קר" (iced tea) matches "תה" (tea).
+- `test/classification-set.test.ts` fails if the score drops below 93, so later changes cannot silently make it worse.
+- Planned next: use the AI for items the dictionary does not recognize, and measure it on this same set.
+
 ## Deploy
 
 Railway project `family-shop-list` with two environments, each with a `backend` and a `frontend` service and its own Supabase project:

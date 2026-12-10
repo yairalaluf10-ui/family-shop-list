@@ -1,0 +1,802 @@
+[
+ {
+  "name": "עגבניות",
+  "category": "produce"
+ },
+ {
+  "name": "מלפפונים",
+  "category": "produce"
+ },
+ {
+  "name": "תפוחים",
+  "category": "produce"
+ },
+ {
+  "name": "בננות",
+  "category": "produce"
+ },
+ {
+  "name": "גזר",
+  "category": "produce"
+ },
+ {
+  "name": "בצל",
+  "category": "produce"
+ },
+ {
+  "name": "שום",
+  "category": "produce"
+ },
+ {
+  "name": "חסה",
+  "category": "produce"
+ },
+ {
+  "name": "תפוזים",
+  "category": "produce"
+ },
+ {
+  "name": "לימונים",
+  "category": "produce"
+ },
+ {
+  "name": "תפוחי אדמה",
+  "category": "produce"
+ },
+ {
+  "name": "פלפל אדום",
+  "category": "produce"
+ },
+ {
+  "name": "אבוקדו",
+  "category": "produce"
+ },
+ {
+  "name": "בטטה",
+  "category": "produce"
+ },
+ {
+  "name": "קישואים",
+  "category": "produce"
+ },
+ {
+  "name": "חציל",
+  "category": "produce"
+ },
+ {
+  "name": "כרוב",
+  "category": "produce"
+ },
+ {
+  "name": "ברוקולי",
+  "category": "produce"
+ },
+ {
+  "name": "כרובית",
+  "category": "produce"
+ },
+ {
+  "name": "פטרוזיליה",
+  "category": "produce"
+ },
+ {
+  "name": "כוסברה",
+  "category": "produce"
+ },
+ {
+  "name": "נענע",
+  "category": "produce"
+ },
+ {
+  "name": "ענבים",
+  "category": "produce"
+ },
+ {
+  "name": "אבטיח",
+  "category": "produce"
+ },
+ {
+  "name": "מלון",
+  "category": "produce"
+ },
+ {
+  "name": "תותים",
+  "category": "produce"
+ },
+ {
+  "name": "אפרסק",
+  "category": "produce"
+ },
+ {
+  "name": "שזיף",
+  "category": "produce"
+ },
+ {
+  "name": "מנגו",
+  "category": "produce"
+ },
+ {
+  "name": "אגס",
+  "category": "produce"
+ },
+ {
+  "name": "קלמנטינות",
+  "category": "produce"
+ },
+ {
+  "name": "פטריות",
+  "category": "produce"
+ },
+ {
+  "name": "סלרי",
+  "category": "produce"
+ },
+ {
+  "name": "דלעת",
+  "category": "produce"
+ },
+ {
+  "name": "תרד",
+  "category": "produce"
+ },
+ {
+  "name": "רימון",
+  "category": "produce"
+ },
+ {
+  "name": "תאנים",
+  "category": "produce"
+ },
+ {
+  "name": "חלב",
+  "category": "dairy"
+ },
+ {
+  "name": "גבינה צהובה",
+  "category": "dairy"
+ },
+ {
+  "name": "יוגורט",
+  "category": "dairy"
+ },
+ {
+  "name": "שמנת מתוקה",
+  "category": "dairy"
+ },
+ {
+  "name": "חמאה",
+  "category": "dairy"
+ },
+ {
+  "name": "ביצים",
+  "category": "dairy"
+ },
+ {
+  "name": "קוטג'",
+  "category": "dairy"
+ },
+ {
+  "name": "גבינת שמנת",
+  "category": "dairy"
+ },
+ {
+  "name": "לבן",
+  "category": "dairy"
+ },
+ {
+  "name": "שמנת חמוצה",
+  "category": "dairy"
+ },
+ {
+  "name": "מוצרלה",
+  "category": "dairy"
+ },
+ {
+  "name": "גבינה בולגרית",
+  "category": "dairy"
+ },
+ {
+  "name": "מעדן שוקולד",
+  "category": "dairy"
+ },
+ {
+  "name": "יוגורט יווני",
+  "category": "dairy"
+ },
+ {
+  "name": "גבינת פטה",
+  "category": "dairy"
+ },
+ {
+  "name": "פרמזן",
+  "category": "dairy"
+ },
+ {
+  "name": "ריקוטה",
+  "category": "dairy"
+ },
+ {
+  "name": "קפיר",
+  "category": "dairy"
+ },
+ {
+  "name": "שמנת לבישול",
+  "category": "dairy"
+ },
+ {
+  "name": "חזה עוף",
+  "category": "meat_fish"
+ },
+ {
+  "name": "שוקיים",
+  "category": "meat_fish"
+ },
+ {
+  "name": "כנפיים",
+  "category": "meat_fish"
+ },
+ {
+  "name": "בשר טחון",
+  "category": "meat_fish"
+ },
+ {
+  "name": "סטייק אנטריקוט",
+  "category": "meat_fish"
+ },
+ {
+  "name": "שניצל",
+  "category": "meat_fish"
+ },
+ {
+  "name": "נקניקיות",
+  "category": "meat_fish"
+ },
+ {
+  "name": "סלמון",
+  "category": "meat_fish"
+ },
+ {
+  "name": "דג נסיכה",
+  "category": "meat_fish"
+ },
+ {
+  "name": "פילה דג",
+  "category": "meat_fish"
+ },
+ {
+  "name": "המבורגר",
+  "category": "meat_fish"
+ },
+ {
+  "name": "קבב",
+  "category": "meat_fish"
+ },
+ {
+  "name": "כבד עוף",
+  "category": "meat_fish"
+ },
+ {
+  "name": "אסאדו",
+  "category": "meat_fish"
+ },
+ {
+  "name": "סלמי",
+  "category": "meat_fish"
+ },
+ {
+  "name": "פסטרמה",
+  "category": "meat_fish"
+ },
+ {
+  "name": "הודו טחון",
+  "category": "meat_fish"
+ },
+ {
+  "name": "לברק",
+  "category": "meat_fish"
+ },
+ {
+  "name": "שרימפס",
+  "category": "meat_fish"
+ },
+ {
+  "name": "לחם",
+  "category": "bakery"
+ },
+ {
+  "name": "פיתות",
+  "category": "bakery"
+ },
+ {
+  "name": "לחמניות",
+  "category": "bakery"
+ },
+ {
+  "name": "חלה",
+  "category": "bakery"
+ },
+ {
+  "name": "בגט",
+  "category": "bakery"
+ },
+ {
+  "name": "עוגה",
+  "category": "bakery"
+ },
+ {
+  "name": "בייגל",
+  "category": "bakery"
+ },
+ {
+  "name": "טורטיות",
+  "category": "bakery"
+ },
+ {
+  "name": "קרואסון",
+  "category": "bakery"
+ },
+ {
+  "name": "לחם מלא",
+  "category": "bakery"
+ },
+ {
+  "name": "פרוסות לחם",
+  "category": "bakery"
+ },
+ {
+  "name": "בורקס",
+  "category": "bakery"
+ },
+ {
+  "name": "אורז",
+  "category": "pantry"
+ },
+ {
+  "name": "פסטה",
+  "category": "pantry"
+ },
+ {
+  "name": "קמח",
+  "category": "pantry"
+ },
+ {
+  "name": "סוכר",
+  "category": "pantry"
+ },
+ {
+  "name": "מלח",
+  "category": "pantry"
+ },
+ {
+  "name": "שמן זית",
+  "category": "pantry"
+ },
+ {
+  "name": "קפה",
+  "category": "pantry"
+ },
+ {
+  "name": "תה",
+  "category": "pantry"
+ },
+ {
+  "name": "עדשים",
+  "category": "pantry"
+ },
+ {
+  "name": "שימורי תירס",
+  "category": "pantry"
+ },
+ {
+  "name": "רסק עגבניות",
+  "category": "pantry"
+ },
+ {
+  "name": "חומוס יבש",
+  "category": "pantry"
+ },
+ {
+  "name": "טחינה",
+  "category": "pantry"
+ },
+ {
+  "name": "קטשופ",
+  "category": "pantry"
+ },
+ {
+  "name": "מיונז",
+  "category": "pantry"
+ },
+ {
+  "name": "חרדל",
+  "category": "pantry"
+ },
+ {
+  "name": "דבש",
+  "category": "pantry"
+ },
+ {
+  "name": "ריבה",
+  "category": "pantry"
+ },
+ {
+  "name": "סילאן",
+  "category": "pantry"
+ },
+ {
+  "name": "קורנפלקס",
+  "category": "pantry"
+ },
+ {
+  "name": "שיבולת שועל",
+  "category": "pantry"
+ },
+ {
+  "name": "קוסקוס",
+  "category": "pantry"
+ },
+ {
+  "name": "בורגול",
+  "category": "pantry"
+ },
+ {
+  "name": "זיתים",
+  "category": "pantry"
+ },
+ {
+  "name": "מלפפונים חמוצים",
+  "category": "pantry"
+ },
+ {
+  "name": "פתיתים",
+  "category": "pantry"
+ },
+ {
+  "name": "אבקת אפייה",
+  "category": "pantry"
+ },
+ {
+  "name": "קקאו",
+  "category": "pantry"
+ },
+ {
+  "name": "פפריקה",
+  "category": "pantry"
+ },
+ {
+  "name": "כמון",
+  "category": "pantry"
+ },
+ {
+  "name": "קינמון",
+  "category": "pantry"
+ },
+ {
+  "name": "רוטב סויה",
+  "category": "pantry"
+ },
+ {
+  "name": "שמן קנולה",
+  "category": "pantry"
+ },
+ {
+  "name": "גלידה",
+  "category": "frozen"
+ },
+ {
+  "name": "פיצה קפואה",
+  "category": "frozen"
+ },
+ {
+  "name": "ירקות קפואים",
+  "category": "frozen"
+ },
+ {
+  "name": "שניצלי תירס",
+  "category": "frozen"
+ },
+ {
+  "name": "בצק עלים",
+  "category": "frozen"
+ },
+ {
+  "name": "צ'יפס קפוא",
+  "category": "frozen"
+ },
+ {
+  "name": "מלוואח",
+  "category": "frozen"
+ },
+ {
+  "name": "ממולאים קפואים",
+  "category": "frozen"
+ },
+ {
+  "name": "מים מינרליים",
+  "category": "drinks"
+ },
+ {
+  "name": "מיץ תפוזים",
+  "category": "drinks"
+ },
+ {
+  "name": "קולה",
+  "category": "drinks"
+ },
+ {
+  "name": "בירה",
+  "category": "drinks"
+ },
+ {
+  "name": "יין אדום",
+  "category": "drinks"
+ },
+ {
+  "name": "סודה",
+  "category": "drinks"
+ },
+ {
+  "name": "מיץ ענבים",
+  "category": "drinks"
+ },
+ {
+  "name": "משקה אנרגיה",
+  "category": "drinks"
+ },
+ {
+  "name": "יין לבן",
+  "category": "drinks"
+ },
+ {
+  "name": "וודקה",
+  "category": "drinks"
+ },
+ {
+  "name": "ויסקי",
+  "category": "drinks"
+ },
+ {
+  "name": "תה קר",
+  "category": "drinks"
+ },
+ {
+  "name": "לימונדה",
+  "category": "drinks"
+ },
+ {
+  "name": "מים עם גז",
+  "category": "drinks"
+ },
+ {
+  "name": "שוופס",
+  "category": "drinks"
+ },
+ {
+  "name": "שוקולד",
+  "category": "snacks"
+ },
+ {
+  "name": "במבה",
+  "category": "snacks"
+ },
+ {
+  "name": "ביסלי",
+  "category": "snacks"
+ },
+ {
+  "name": "עוגיות",
+  "category": "snacks"
+ },
+ {
+  "name": "חטיף אנרגיה",
+  "category": "snacks"
+ },
+ {
+  "name": "סוכריות גומי",
+  "category": "snacks"
+ },
+ {
+  "name": "פופקורן",
+  "category": "snacks"
+ },
+ {
+  "name": "אגוזים",
+  "category": "snacks"
+ },
+ {
+  "name": "שקדים",
+  "category": "snacks"
+ },
+ {
+  "name": "וופלים",
+  "category": "snacks"
+ },
+ {
+  "name": "מסטיק",
+  "category": "snacks"
+ },
+ {
+  "name": "חלווה",
+  "category": "snacks"
+ },
+ {
+  "name": "חטיף חלבון",
+  "category": "snacks"
+ },
+ {
+  "name": "פיסטוקים",
+  "category": "snacks"
+ },
+ {
+  "name": "גרעינים",
+  "category": "snacks"
+ },
+ {
+  "name": "סבון כלים",
+  "category": "cleaning"
+ },
+ {
+  "name": "אקונומיקה",
+  "category": "cleaning"
+ },
+ {
+  "name": "נייר סופג",
+  "category": "cleaning"
+ },
+ {
+  "name": "שקיות אשפה",
+  "category": "cleaning"
+ },
+ {
+  "name": "מרכך כביסה",
+  "category": "cleaning"
+ },
+ {
+  "name": "אבקת כביסה",
+  "category": "cleaning"
+ },
+ {
+  "name": "מנקה חלונות",
+  "category": "cleaning"
+ },
+ {
+  "name": "מטליות",
+  "category": "cleaning"
+ },
+ {
+  "name": "ספוג",
+  "category": "cleaning"
+ },
+ {
+  "name": "נוזל רצפות",
+  "category": "cleaning"
+ },
+ {
+  "name": "מסיר שומנים",
+  "category": "cleaning"
+ },
+ {
+  "name": "כדורי מדיח",
+  "category": "cleaning"
+ },
+ {
+  "name": "מלח למדיח",
+  "category": "cleaning"
+ },
+ {
+  "name": "מנקה אסלות",
+  "category": "cleaning"
+ },
+ {
+  "name": "שמפו",
+  "category": "hygiene"
+ },
+ {
+  "name": "משחת שיניים",
+  "category": "hygiene"
+ },
+ {
+  "name": "דאודורנט",
+  "category": "hygiene"
+ },
+ {
+  "name": "נייר טואלט",
+  "category": "hygiene"
+ },
+ {
+  "name": "מברשת שיניים",
+  "category": "hygiene"
+ },
+ {
+  "name": "סבון ידיים",
+  "category": "hygiene"
+ },
+ {
+  "name": "מגבונים",
+  "category": "hygiene"
+ },
+ {
+  "name": "תחבושות היגייניות",
+  "category": "hygiene"
+ },
+ {
+  "name": "טמפונים",
+  "category": "hygiene"
+ },
+ {
+  "name": "קרם לחות",
+  "category": "hygiene"
+ },
+ {
+  "name": "סכיני גילוח",
+  "category": "hygiene"
+ },
+ {
+  "name": "קצף גילוח",
+  "category": "hygiene"
+ },
+ {
+  "name": "מרכך שיער",
+  "category": "hygiene"
+ },
+ {
+  "name": "מי פה",
+  "category": "hygiene"
+ },
+ {
+  "name": "חוט דנטלי",
+  "category": "hygiene"
+ },
+ {
+  "name": "חיתולים",
+  "category": "hygiene"
+ },
+ {
+  "name": "מגבוני תינוקות",
+  "category": "hygiene"
+ },
+ {
+  "name": "סוללות",
+  "category": "other"
+ },
+ {
+  "name": "נורה",
+  "category": "other"
+ },
+ {
+  "name": "אוכל לכלב",
+  "category": "other"
+ },
+ {
+  "name": "חול לחתולים",
+  "category": "other"
+ },
+ {
+  "name": "כרטיס ברכה",
+  "category": "other"
+ },
+ {
+  "name": "מחברת",
+  "category": "other"
+ },
+ {
+  "name": "נרות שבת",
+  "category": "other"
+ },
+ {
+  "name": "סלוטייפ",
+  "category": "other"
+ },
+ {
+  "name": "שקית מתנה",
+  "category": "other"
+ },
+ {
+  "name": "עציץ",
+  "category": "other"
+ },
+ {
+  "name": "זרעים לגינה",
+  "category": "other"
+ }
+]
