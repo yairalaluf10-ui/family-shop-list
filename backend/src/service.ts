@@ -122,6 +122,16 @@ export function createService(repo: Repo, broadcaster: Broadcaster, now: () => n
       await notify(g, "group_deleted");
     },
 
+    /** Creator only (same identity check as deleting). The old link dies at once (404); items, categories and the group stay. */
+    async rotateLink(token: string, displayName: unknown) {
+      const g = await group(token);
+      const who = requireText(displayName, "display_name", LIMITS.display);
+      if (normalizeName(who) !== normalizeName(g.creatorName)) throw new HttpError(403, "only_creator_can_rotate");
+      const next = await repo.rotateGroupToken(g.id);
+      await notify(g, "link_changed"); // on the OLD channel: members' pages refetch and find the old link gone
+      return { token: next.token };
+    },
+
     async addCategory(token: string, name: unknown) {
       const g = await group(token);
       const n = requireText(name, "category_name", LIMITS.category);

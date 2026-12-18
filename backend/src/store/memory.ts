@@ -16,6 +16,13 @@ export class MemoryRepo implements Repo {
   async getGroupByToken(token: string) {
     return [...this.groups.values()].find((g) => g.token === token) ?? null;
   }
+  async rotateGroupToken(id: string) {
+    const g = this.groups.get(id);
+    if (!g) throw new HttpError(404, "group_not_found");
+    const next: Group = { ...g, token: randomBytes(24).toString("hex") };
+    this.groups.set(id, next);
+    return next;
+  }
   async deleteGroup(id: string) {
     this.groups.delete(id);
     this.categories.delete(id);

@@ -305,6 +305,50 @@ test.describe("sharing, permissions and group deletion", () => {
     await ctx.close();
   });
 
+  test("the creator renews the link: the old link dies for members, the list moves to the new one; members cannot renew", async ({ page, browser }) => {
+    const group = uniq("קישור");
+    const url = await createGroup(page, group, "דנה");
+    await addItem(page, "חלב");
+
+    const ctx = await browser.newContext({ locale: "he-IL", viewport: { width: 390, height: 844 } });
+    const member = await ctx.newPage();
+    await joinAs(member, url, "רון");
+    await expect(member.getByRole("heading", { name: group, level: 1 })).toBeVisible();
+    await member.getByRole("button", { name: "תפריט" }).click();
+    await expect(member.getByRole("menuitem", { name: "חדש את הקישור" })).toHaveCount(0);
+    await member.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "תפריט" }).click();
+    await expect(page.getByRole("menuitem", { name: "חדש את הקישור" })).toContainText("הרשימה נשארת");
+    await page.getByRole("menuitem", { name: "חדש את הקישור" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("הקישור הישן יפסיק לעבוד מיד");
+    await dialog.getByRole("button", { name: "ביטול" }).click();
+    await expect(page).toHaveURL(url); // cancelling changes nothing
+
+    await page.getByRole("button", { name: "תפריט" }).click();
+    await page.getByRole("menuitem", { name: "חדש את הקישור" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "חדש קישור" }).click();
+    await expect(page).not.toHaveURL(url);
+    await expect(page).toHaveURL(/\/g\/[0-9a-f]{48}$/);
+    const fresh = page.url();
+    await expect(page.getByRole("heading", { name: group, level: 1 })).toBeVisible();
+    await expect(page.locator(".item-name", { hasText: "חלב" })).toBeVisible();
+
+    // the old link is dead for the member (at once, and on a fresh visit)
+    await member.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(member.getByText("הקבוצה נמחקה או שהקישור אינו תקף")).toBeVisible();
+    await expect(member.getByText("אפשר לבקש קישור חדש מיוצר הקבוצה")).toBeVisible();
+    await member.goto(url);
+    await expect(member.getByText("הקבוצה נמחקה או שהקישור אינו תקף")).toBeVisible();
+
+    // the new link works and shows the same list
+    await member.goto(fresh);
+    await expect(member.getByRole("heading", { name: group, level: 1 })).toBeVisible();
+    await expect(member.locator(".item-name", { hasText: "חלב" })).toBeVisible();
+    await ctx.close();
+  });
+
   test("joining by pasting the link on the home page", async ({ page, browser }) => {
     const url = await createGroup(page, uniq("הדבקה"), "דנה");
     const ctx = await browser.newContext({ locale: "he-IL", viewport: { width: 390, height: 844 } });

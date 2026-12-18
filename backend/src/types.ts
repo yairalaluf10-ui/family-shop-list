@@ -31,6 +31,8 @@ export interface Repo {
   createGroup(g: { name: string; creatorName: string }): Promise<Group>;
   getGroupByToken(token: string): Promise<Group | null>;
   deleteGroup(id: string): Promise<void>;
+  /** Replaces the group's secret token with a fresh random one (the old link stops working). Items and categories stay. */
+  rotateGroupToken(id: string): Promise<Group>;
   listCategories(groupId: string): Promise<string[]>;
   addCategory(groupId: string, name: string): Promise<void>;
   /** Live (not deleted) items only. */

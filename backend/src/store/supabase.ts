@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { HttpError, type Broadcaster, type Group, type Item, type NewItem, type Repo } from "../types.js";
 
@@ -45,6 +46,12 @@ export class SupabaseRepo implements Repo {
   async getGroupByToken(token: string): Promise<Group | null> {
     const r = check(await this.db.from("groups").select("id,name,token,creator_name").eq("token", token).maybeSingle());
     return r ? toGroup(r) : null;
+  }
+  async rotateGroupToken(id: string): Promise<Group> {
+    const token = randomBytes(24).toString("hex"); // same format as the column default
+    const r = check(await this.db.from("groups").update({ token }).eq("id", id).select("id,name,token,creator_name").maybeSingle());
+    if (!r) throw new HttpError(404, "group_not_found");
+    return toGroup(r);
   }
   async deleteGroup(id: string) {
     check(await this.db.from("groups").delete().eq("id", id)); // cascades to categories and items

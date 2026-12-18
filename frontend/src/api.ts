@@ -35,6 +35,8 @@ export const api = {
   createGroup: (name: string, displayName: string) => request<{ id: string; name: string; token: string }>("POST", "/groups", { name, displayName }),
   getGroup: (token: string, displayName: string) => request<Snapshot>("GET", `${g(token)}?displayName=${encodeURIComponent(displayName)}`),
   deleteGroup: (token: string, displayName: string) => request<void>("DELETE", g(token), { displayName }),
+  /** Creator only. Returns the new secret token; the old link stops working at once. */
+  rotateLink: (token: string, displayName: string) => request<{ token: string }>("POST", `${g(token)}/rotate-link`, { displayName }),
   addCategory: (token: string, name: string) => request<{ name: string }>("POST", `${g(token)}/categories`, { name }),
   addItem: (token: string, body: { id?: string; ts?: number; name: string; quantity: number | null; category?: string; displayName: string }) => request<AddResult>("POST", `${g(token)}/items`, body),
   editItem: (token: string, id: string, body: { ts?: number; name?: string; category?: string; quantity?: number | null; baseQuantity?: number | null }) => request<Item>("PATCH", `${g(token)}/items/${id}`, body),

@@ -34,7 +34,7 @@ Storage is behind the `Repo` interface with two implementations: `store/supabase
 ## Access model
 
 - Only the backend talks to the database, using the Supabase secret key. RLS is enabled on every table with no policies, and privileges are revoked from `anon` and `authenticated`, so the publishable key cannot read any table.
-- A group is addressed by an unguessable 48-hex token in the URL (`/g/:token/...`). Knowing the link is the only credential. An unknown or deleted token returns 404, which is how deleting a group invalidates the link.
+- A group is addressed by an unguessable 48-hex token in the URL (`/g/:token/...`). Knowing the link is the only credential. An unknown or deleted token returns 404, which is how deleting a group invalidates the link. The creator can also replace the token (`POST /g/:token/rotate-link`, same creator check and attempt limit as deleting): the group, items and categories stay, the old token answers 404 immediately, and a `link_changed` event is published on the old realtime channel so open pages refetch and notice.
 - Request logs redact the token and query string. Pages send `referrer: no-referrer` so the token does not leak to other sites.
 - The server only accepts requests from origins in `ALLOWED_ORIGIN` (web origin plus `https://localhost` and `capacitor://localhost` for the native shells). It refuses to start with Supabase configured and no allowed origin.
 

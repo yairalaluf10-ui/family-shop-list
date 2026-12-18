@@ -24,7 +24,7 @@ import type { Item, Snapshot } from "../types";
 
 const SLOW_SYNC_MS = 4000;
 
-type Dialog = { kind: "deleteGroup" } | { kind: "clearPurchased" } | { kind: "clearAll" } | { kind: "forget" } | { kind: "restore"; itemId: string } | null;
+type Dialog = { kind: "deleteGroup" } | { kind: "rotateLink" } | { kind: "clearPurchased" } | { kind: "clearAll" } | { kind: "forget" } | { kind: "restore"; itemId: string } | null;
 
 export default function Group() {
   const { token = "" } = useParams();
@@ -187,6 +187,7 @@ export default function Group() {
     return (
       <main className="page center">
         <h1>{he.groupGone}</h1>
+        <p>{he.groupGoneHint}</p>
         <Link className="btn btn-primary" to="/">
           {he.toHome}
         </Link>
@@ -229,6 +230,7 @@ export default function Group() {
                 <li role="none"><button role="menuitem" onClick={() => { setMenuOpen(false); setScanOpen(true); }}>{he.scan.menu}<small className="menu-hint">{he.scan.menuHint}</small></button></li>
                 <li role="none"><button role="menuitem" onClick={() => { setMenuOpen(false); setDialog({ kind: "forget" }); }}>{he.forget}<small className="menu-hint">{he.forgetHint}</small></button></li>
                 {snap.items.length > 0 && <li role="none"><button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setDialog({ kind: "clearAll" }); }}>{he.clearAll}<small className="menu-hint">{he.clearAllHint}</small></button></li>}
+                {snap.isCreator && <li role="none"><button role="menuitem" onClick={() => { setMenuOpen(false); setDialog({ kind: "rotateLink" }); }}>{he.rotateLink}<small className="menu-hint">{he.rotateLinkHint}</small></button></li>}
                 {snap.isCreator && <li role="none"><button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); setDialog({ kind: "deleteGroup" }); }}>{he.deleteGroup}<small className="menu-hint">{he.deleteGroupHint}</small></button></li>}
               </ul>
             </>
@@ -295,6 +297,27 @@ export default function Group() {
 
       {scanOpen && <ScanSheet items={snap.items} scan={runScan} onConfirm={confirmScan} onClose={() => setScanOpen(false)} />}
 
+      {dialog?.kind === "rotateLink" && (
+        <ConfirmDialog
+          title={he.rotateLinkTitle}
+          body={he.rotateLinkBody(st.pending)}
+          confirmLabel={he.rotateLinkConfirm}
+          danger={st.pending > 0}
+          onCancel={() => setDialog(null)}
+          onConfirm={async () => {
+            setDialog(null);
+            try {
+              const r = await api.rotateLink(token, name);
+              forgetGroup(token);
+              clearCache(localStorage, token);
+              toast.show(he.linkRotated);
+              nav(`/g/${r.token}`, { replace: true });
+            } catch (e) {
+              toast.show(errorMessage(e), "error");
+            }
+          }}
+        />
+      )}
       {dialog?.kind === "deleteGroup" && (
         <ConfirmDialog
           title={he.deleteGroupTitle}

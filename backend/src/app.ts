@@ -140,6 +140,13 @@ export function buildApp(
     },
     );
 
+    // Same per-token attempt limit as deleting: both are creator-only actions guarded by the display name.
+    app.post<TokenParams>("/g/:token/rotate-link", async (req, reply) => {
+      const wait = deleteAttemptAllowed(req.params.token);
+      if (wait !== null) return reply.status(429).header("retry-after", String(wait)).send({ error: "rate_limited_long" });
+      return service.rotateLink(req.params.token, ((req.body ?? {}) as Body).displayName);
+    });
+
     app.post<TokenParams>("/g/:token/categories", async (req, reply) =>
       reply.status(201).send(await service.addCategory(req.params.token, ((req.body ?? {}) as Body).name)),
     );
